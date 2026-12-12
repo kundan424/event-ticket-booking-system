@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// Prisma schema for the Event Ticket Booking System.
+// Triple-slash (///) comments generate JSDoc tooltips on the Prisma Client types.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,96 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/// Access control roles determining user permissions across API endpoints.
+enum Role {
+  USER  // Standard attendee: can browse events, book tickets, and cancel own bookings
+  ADMIN // Administrator: can create, update, delete events, and add seats
+}
+
+/// Lifecycle states of a ticket booking record.
+enum BookingStatus {
+  CONFIRMED // Active booking with seats reserved
+  CANCELLED // Cancelled booking with seats returned to event availability
+}
+
+/// Registered application user (attendee or administrator).
+model User {
+  /// Primary key (UUID v4) uniquely identifying the user.
+  id           String    @id @default(uuid())
+  /// Full display name of the user.
+  name         String
+  /// Unique email address used for authentication and login.
+  email        String    @unique
+  /// Bcrypt-hashed password (never exposed in API responses).
+  passwordHash String    @map("password_hash")
+  /// Authorization role assigned to the user (defaults to standard USER).
+  role         Role      @default(USER)
+  /// Timestamp when the user account was created.
+  createdAt    DateTime  @default(now()) @map("created_at")
+  /// Timestamp automatically updated whenever the user record changes.
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  /// All ticket bookings placed by this user.
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+/// Ticketed event listed on the platform.
+model Event {
+  /// Primary key (UUID v4) uniquely identifying the event.
+  id             String    @id @default(uuid())
+  /// Unique business identifier for the event (e.g., "CONF-2026-01"); duplicates are rejected.
+  eventCode      String    @unique @map("event_code")
+  /// Public title of the event.
+  name           String
+  /// Physical location or venue hosting the event.
+  venue          String
+  /// Event classification (e.g., concert, conference, sports, theatre).
+  category       String
+  /// Scheduled start date and time; bookings and cancellations are blocked once passed.
+  eventDate      DateTime  @map("event_date")
+  /// Price per single ticket stored as fixed-point decimal to prevent rounding errors.
+  ticketPrice    Decimal   @map("ticket_price") @db.Decimal(10, 2)
+  /// Current count of remaining bookable seats; decremented on booking and restored on cancellation.
+  seatsAvailable Int       @map("seats_available")
+  /// Timestamp when the event was created.
+  createdAt      DateTime  @default(now()) @map("created_at")
+  /// Timestamp automatically updated whenever event details or seat counts change.
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  /// All bookings associated with this event.
+  bookings       Booking[]
+
+  @@index([eventDate])
+  @@index([category])
+  @@map("events")
+}
+
+/// Ticket reservation linking a user to an event.
+model Booking {
+  /// Primary key (UUID v4) uniquely identifying the booking.
+  id         String        @id @default(uuid())
+  /// Foreign key referencing the user who placed the booking.
+  userId     String        @map("user_id")
+  /// Foreign key referencing the booked event.
+  eventId    String        @map("event_id")
+  /// Whole number of tickets reserved in this booking (minimum 1).
+  tickets    Int
+  /// Total cost snapshotted at booking time (ticketPrice * tickets).
+  totalPrice Decimal       @map("total_price") @db.Decimal(10, 2)
+  /// Current status of the booking (CONFIRMED or CANCELLED).
+  status     BookingStatus @default(CONFIRMED)
+  /// Timestamp when the booking was confirmed.
+  bookedAt   DateTime      @default(now()) @map("booked_at")
+  /// Timestamp automatically updated when the booking status changes (e.g., upon cancellation).
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+  /// Relation to the owning User; deletes bookings if the user is removed.
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Relation to the booked Event; deletes bookings if the event is removed.
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventId])
+  @@map("bookings")
 }
