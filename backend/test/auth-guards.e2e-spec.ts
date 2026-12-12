@@ -6,7 +6,7 @@ import { App } from 'supertest/types';
 import { configureApp } from './../src/app.setup';
 import { AuthModule } from './../src/auth/auth.module';
 import {
-  AuthenticatedUser,
+  type AuthenticatedUser,
   CurrentUser,
 } from './../src/auth/decorators/current-user.decorator';
 import { Roles } from './../src/auth/decorators/roles.decorator';
