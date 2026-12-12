@@ -1,8 +1,13 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { Role } from '../generated/prisma/enums';
 import { UserRecord, UsersRepository } from '../users/users.repository';
+import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
 export interface SafeUser {
@@ -58,6 +63,29 @@ export class AuthService {
     });
 
     return this.buildAuthResponse(createdUser);
+  }
+
+  /**
+   * Verifies email and password, returning a fresh JWT if credentials match.
+   */
+  async login(dto: LoginDto): Promise<AuthResponse> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.usersRepository.findByEmail(normalizedEmail);
+
+    // Return the same 401 message whether email or password fails to avoid leaking accounts
+    if (!user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      dto.password,
+      user.passwordHash,
+    );
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    return this.buildAuthResponse(user);
   }
 
   /**
