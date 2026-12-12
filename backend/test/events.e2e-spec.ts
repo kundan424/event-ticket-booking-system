@@ -191,3 +191,135 @@ describe('EventsController (e2e) - create & upcoming', () => {
     ]);
   });
 });
+
+describe('EventsController (e2e) - search', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let userToken: string;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+
+    const userRes = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Searcher',
+        email: 'searcher@example.com',
+        password: 'password123',
+      })
+      .expect(201);
+    userToken = userRes.body.accessToken as string;
+
+    await prisma.event.createMany({
+      data: [
+        {
+          eventCode: 'SRCH-1',
+          name: 'Symphony Gala',
+          venue: 'Royal Hall',
+          category: 'concert',
+          eventDate: new Date('2027-06-10T19:00:00.000Z'),
+          ticketPrice: 120,
+          seatsAvailable: 60,
+        },
+        {
+          eventCode: 'SRCH-2',
+          name: 'Jazz Night',
+          venue: 'Blue Note Club',
+          category: 'concert',
+          eventDate: new Date('2027-07-15T20:00:00.000Z'),
+          ticketPrice: 45,
+          seatsAvailable: 40,
+        },
+        {
+          eventCode: 'SRCH-3',
+          name: 'AI Dev Summit',
+          venue: 'Royal Convention Center',
+          category: 'conference',
+          eventDate: new Date('2027-08-20T09:00:00.000Z'),
+          ticketPrice: 250,
+          seatsAvailable: 150,
+        },
+      ],
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET /api/events/search requires authentication (401)', async () => {
+    await request(app.getHttpServer())
+      .get('/api/events/search?name=Jazz')
+      .expect(401);
+  });
+
+  it('GET /api/events/search filters by name, venue, category, date range, and price range', async () => {
+    const byName = await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({ name: 'jazz' })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    expect(byName.body.map((e: { eventCode: string }) => e.eventCode)).toEqual([
+      'SRCH-2',
+    ]);
+
+    const byVenueAndPrice = await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({ venue: 'royal', minPrice: 100, maxPrice: 200 })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    expect(
+      byVenueAndPrice.body.map((e: { eventCode: string }) => e.eventCode),
+    ).toEqual(['SRCH-1']);
+
+    const byCategoryAndDates = await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({
+        category: 'CONFERENCE',
+        startDate: '2027-08-01T00:00:00.000Z',
+        endDate: '2027-08-31T23:59:59.000Z',
+      })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+    expect(
+      byCategoryAndDates.body.map((e: { eventCode: string }) => e.eventCode),
+    ).toEqual(['SRCH-3']);
+  });
+
+  it('GET /api/events/search returns 400 for invalid ranges or non-numeric prices', async () => {
+    await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({ minPrice: 'not-a-number' })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({ minPrice: 200, maxPrice: 50 })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .get('/api/events/search')
+      .query({
+        startDate: '2027-09-01T00:00:00.000Z',
+        endDate: '2027-08-01T00:00:00.000Z',
+      })
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+  });
+});

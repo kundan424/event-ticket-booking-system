@@ -1,5 +1,9 @@
-import { ConflictException } from '@nestjs/common';
-import { EventsRepository, EventRecord } from './events.repository';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  EventsRepository,
+  EventRecord,
+  EventSearchFilters,
+} from './events.repository';
 import { EventsService } from './events.service';
 
 /**
@@ -7,7 +11,7 @@ import { EventsService } from './events.service';
  */
 class InMemoryEventsRepository implements Pick<
   EventsRepository,
-  'findByEventCode' | 'create' | 'findUpcoming'
+  'findByEventCode' | 'create' | 'findUpcoming' | 'search'
 > {
   private readonly events: EventRecord[] = [];
 
@@ -46,6 +50,56 @@ class InMemoryEventsRepository implements Pick<
   async findUpcoming(referenceDate: Date): Promise<EventRecord[]> {
     return this.events
       .filter((event) => event.eventDate.getTime() > referenceDate.getTime())
+      .sort((a, b) => a.eventDate.getTime() - b.eventDate.getTime());
+  }
+
+  async search(filters: EventSearchFilters): Promise<EventRecord[]> {
+    return this.events
+      .filter((event) => {
+        if (
+          filters.name &&
+          !event.name.toLowerCase().includes(filters.name.toLowerCase())
+        ) {
+          return false;
+        }
+        if (
+          filters.venue &&
+          !event.venue.toLowerCase().includes(filters.venue.toLowerCase())
+        ) {
+          return false;
+        }
+        if (
+          filters.category &&
+          !event.category.toLowerCase().includes(filters.category.toLowerCase())
+        ) {
+          return false;
+        }
+        if (
+          filters.startDate &&
+          event.eventDate.getTime() < filters.startDate.getTime()
+        ) {
+          return false;
+        }
+        if (
+          filters.endDate &&
+          event.eventDate.getTime() > filters.endDate.getTime()
+        ) {
+          return false;
+        }
+        if (
+          filters.minPrice !== undefined &&
+          event.ticketPrice < filters.minPrice
+        ) {
+          return false;
+        }
+        if (
+          filters.maxPrice !== undefined &&
+          event.ticketPrice > filters.maxPrice
+        ) {
+          return false;
+        }
+        return true;
+      })
       .sort((a, b) => a.eventDate.getTime() - b.eventDate.getTime());
   }
 }
@@ -153,5 +207,82 @@ describe('EventsService - create & findUpcoming', () => {
       'FUT-1',
       'FUT-2',
     ]);
+  });
+});
+
+describe('EventsService - search', () => {
+  let eventsService: EventsService;
+  let eventsRepository: InMemoryEventsRepository;
+
+  beforeEach(async () => {
+    eventsRepository = new InMemoryEventsRepository();
+    eventsService = new EventsService(
+      eventsRepository as unknown as EventsRepository,
+    );
+
+    await eventsRepository.create({
+      eventCode: 'CON-1',
+      name: 'Indie Rock Night',
+      venue: 'Metro Arena',
+      category: 'concert',
+      eventDate: new Date('2027-03-10T19:00:00.000Z'),
+      ticketPrice: 45,
+      seatsAvailable: 100,
+    });
+    await eventsRepository.create({
+      eventCode: 'CONF-1',
+      name: 'Cloud Architecture Conf',
+      venue: 'Tech Hub',
+      category: 'conference',
+      eventDate: new Date('2027-04-15T09:00:00.000Z'),
+      ticketPrice: 150,
+      seatsAvailable: 200,
+    });
+    await eventsRepository.create({
+      eventCode: 'SPT-1',
+      name: 'City Derby Finals',
+      venue: 'Metro Stadium',
+      category: 'sports',
+      eventDate: new Date('2027-05-20T18:00:00.000Z'),
+      ticketPrice: 80,
+      seatsAvailable: 500,
+    });
+  });
+
+  it('filters events by name, venue, category, date range, and price range', async () => {
+    const byName = await eventsService.search({ name: 'rock' });
+    expect(byName.map((e) => e.eventCode)).toEqual(['CON-1']);
+
+    const byVenue = await eventsService.search({ venue: 'metro' });
+    expect(byVenue.map((e) => e.eventCode)).toEqual(['CON-1', 'SPT-1']);
+
+    const byCategoryAndPrice = await eventsService.search({
+      category: 'SPORTS',
+      minPrice: 50,
+      maxPrice: 100,
+    });
+    expect(byCategoryAndPrice.map((e) => e.eventCode)).toEqual(['SPT-1']);
+
+    const byDateRange = await eventsService.search({
+      startDate: '2027-04-01T00:00:00.000Z',
+      endDate: '2027-04-30T23:59:59.000Z',
+    });
+    expect(byDateRange.map((e) => e.eventCode)).toEqual(['CONF-1']);
+  });
+
+  it('throws BadRequestException when startDate is after endDate or minPrice exceeds maxPrice', async () => {
+    await expect(
+      eventsService.search({
+        startDate: '2027-05-01T00:00:00.000Z',
+        endDate: '2027-04-01T00:00:00.000Z',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      eventsService.search({
+        minPrice: 200,
+        maxPrice: 50,
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
