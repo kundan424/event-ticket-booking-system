@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Role } from '../generated/prisma/enums';
 import { CreateEventDto } from './dto/create-event.dto';
+import { SearchEventsDto } from './dto/search-events.dto';
 import type { EventRecord } from './events.repository';
 import { EventsService } from './events.service';
 
@@ -31,5 +32,13 @@ export class EventsController {
   @Get()
   findUpcoming(): Promise<EventRecord[]> {
     return this.eventsService.findUpcoming();
+  }
+
+  /**
+   * Searches events by optional name, venue, category, date range, and price range.
+   */
+  @Get('search')
+  search(@Query() query: SearchEventsDto): Promise<EventRecord[]> {
+    return this.eventsService.search(query);
   }
 }

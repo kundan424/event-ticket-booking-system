@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Event } from '../generated/prisma/client';
+import { Event, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface EventRecord {
@@ -13,6 +13,16 @@ export interface EventRecord {
   seatsAvailable: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface EventSearchFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  startDate?: Date;
+  endDate?: Date;
+  minPrice?: number;
+  maxPrice?: number;
 }
 
 /**
@@ -55,6 +65,41 @@ export class EventsRepository {
       where: {
         eventDate: { gt: referenceDate },
       },
+      orderBy: { eventDate: 'asc' },
+    });
+    return rows.map((row) => this.toRecord(row));
+  }
+
+  /**
+   * Filters events dynamically using any combination of text, date, and price criteria.
+   */
+  async search(filters: EventSearchFilters): Promise<EventRecord[]> {
+    const where: Prisma.EventWhereInput = {};
+
+    if (filters.name) {
+      where.name = { contains: filters.name, mode: 'insensitive' };
+    }
+    if (filters.venue) {
+      where.venue = { contains: filters.venue, mode: 'insensitive' };
+    }
+    if (filters.category) {
+      where.category = { contains: filters.category, mode: 'insensitive' };
+    }
+    if (filters.startDate || filters.endDate) {
+      where.eventDate = {
+        ...(filters.startDate ? { gte: filters.startDate } : {}),
+        ...(filters.endDate ? { lte: filters.endDate } : {}),
+      };
+    }
+    if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+      where.ticketPrice = {
+        ...(filters.minPrice !== undefined ? { gte: filters.minPrice } : {}),
+        ...(filters.maxPrice !== undefined ? { lte: filters.maxPrice } : {}),
+      };
+    }
+
+    const rows = await this.prisma.event.findMany({
+      where,
       orderBy: { eventDate: 'asc' },
     });
     return rows.map((row) => this.toRecord(row));
