@@ -101,3 +101,94 @@ describe('AuthController (e2e) - register', () => {
       .expect(400);
   });
 });
+
+describe('AuthController (e2e) - login', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.user.deleteMany();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('POST /api/auth/login returns 200 and JWT for valid credentials', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'John Smith',
+        email: 'john@example.com',
+        password: 'mypassword',
+      })
+      .expect(201);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'JOHN@example.com',
+        password: 'mypassword',
+      })
+      .expect(200);
+
+    expect(response.body.accessToken).toEqual(expect.any(String));
+    expect(response.body.user).toEqual({
+      id: expect.any(String),
+      name: 'John Smith',
+      email: 'john@example.com',
+      role: 'USER',
+    });
+    expect(response.body.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('POST /api/auth/login returns 401 for wrong password or unknown email', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'John Smith',
+        email: 'john@example.com',
+        password: 'mypassword',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'john@example.com',
+        password: 'wrong-password',
+      })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'nobody@example.com',
+        password: 'mypassword',
+      })
+      .expect(401);
+  });
+
+  it('POST /api/auth/login returns 400 for malformed input', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'invalid-email',
+        password: '',
+      })
+      .expect(400);
+  });
+});

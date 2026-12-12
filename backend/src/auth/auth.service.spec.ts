@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { Role } from '../generated/prisma/enums';
@@ -107,5 +107,75 @@ describe('AuthService - register', () => {
         password: 'password456',
       }),
     ).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('AuthService - login', () => {
+  let authService: AuthService;
+  let usersRepository: InMemoryUsersRepository;
+  let jwtService: JwtService;
+
+  beforeEach(() => {
+    usersRepository = new InMemoryUsersRepository();
+    jwtService = new JwtService({ secret: 'test-jwt-secret' });
+    authService = new AuthService(
+      usersRepository as unknown as UsersRepository,
+      jwtService,
+    );
+  });
+
+  it('logs in a user with valid credentials and returns a JWT with their role', async () => {
+    const passwordHash = await bcrypt.hash('adminpass123', 10);
+    await usersRepository.create({
+      name: 'Admin User',
+      email: 'admin@example.com',
+      passwordHash,
+      role: Role.ADMIN,
+    });
+
+    const result = await authService.login({
+      email: '  ADMIN@example.com ',
+      password: 'adminpass123',
+    });
+
+    expect(result.user).toEqual({
+      id: 'user-1',
+      name: 'Admin User',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+    });
+    expect(result.user).not.toHaveProperty('passwordHash');
+
+    const payload = jwtService.verify<{
+      sub: string;
+      email: string;
+      role: Role;
+    }>(result.accessToken);
+    expect(payload.sub).toBe('user-1');
+    expect(payload.role).toBe(Role.ADMIN);
+  });
+
+  it('throws UnauthorizedException when user email does not exist', async () => {
+    await expect(
+      authService.login({
+        email: 'missing@example.com',
+        password: 'password123',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('throws UnauthorizedException when password is incorrect', async () => {
+    await authService.register({
+      name: 'Alice',
+      email: 'alice@example.com',
+      password: 'correct-password',
+    });
+
+    await expect(
+      authService.login({
+        email: 'alice@example.com',
+        password: 'wrong-password',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
   });
 });
