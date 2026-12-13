@@ -434,4 +434,42 @@ describe('BookingsController (e2e) - my bookings & cancel', () => {
       .set('Authorization', `Bearer ${userToken}`)
       .expect(404);
   });
+
+  it('POST /api/bookings/:id/cancel restores seats only once under concurrent cancel requests', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'CAN-RACE',
+        name: 'Concurrent Cancel Show',
+        venue: 'Main Hall',
+        category: 'concert',
+        eventDate: new Date(Date.now() + 86_400_000),
+        ticketPrice: 45,
+        seatsAvailable: 10,
+      },
+    });
+
+    const bookRes = await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 4 })
+      .expect(201);
+    const bookingId = bookRes.body.id as string;
+
+    const [res1, res2] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`),
+      request(app.getHttpServer())
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 400]);
+
+    const finalEvent = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+    expect(finalEvent?.seatsAvailable).toBe(10);
+  });
 });
