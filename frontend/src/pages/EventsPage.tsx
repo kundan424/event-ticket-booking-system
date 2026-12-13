@@ -20,17 +20,19 @@ const emptyFilters: Required<EventSearchParams> = {
 };
 
 /**
- * Botanical-styled upcoming events landing dashboard with multi-criteria search
+ * Upcoming events catalog dashboard with multi-criteria search filters
  * and a modal ticket reservation flow.
  */
 export function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('category') ?? '';
+  const initialName = searchParams.get('name') ?? '';
 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [filters, setFilters] = useState<Required<EventSearchParams>>(() => ({
     ...emptyFilters,
     category: initialCategory,
+    name: initialName,
   }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,10 +56,15 @@ export function EventsPage() {
 
   useEffect(() => {
     let active = true;
-    const categoryFromUrl = searchParams.get('category') ?? '';
-    const fetchInitial = categoryFromUrl.trim()
-      ? searchEvents({ category: categoryFromUrl.trim() })
-      : getUpcomingEvents();
+    const categoryFromUrl = (searchParams.get('category') ?? '').trim();
+    const nameFromUrl = (searchParams.get('name') ?? '').trim();
+    const fetchInitial =
+      categoryFromUrl || nameFromUrl
+        ? searchEvents({
+            ...(categoryFromUrl ? { category: categoryFromUrl } : {}),
+            ...(nameFromUrl ? { name: nameFromUrl } : {}),
+          })
+        : getUpcomingEvents();
 
     void fetchInitial
       .then((data) => {
@@ -122,49 +129,59 @@ export function EventsPage() {
 
   return (
     <section className="space-y-10">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-[14px] bg-[#e1f4df] p-7 sm:p-[42px] lg:col-span-8">
-          <span className="eyebrow-label inline-block rounded-full bg-[#fffefc] px-3.5 py-1.5">
-            Upcoming Schedule
-          </span>
-          <h1 className="font-display mt-4 text-[40px] leading-[1.15] tracking-[-0.02em] text-[#0f3e17] sm:text-[56px] sm:tracking-[-0.03em]">
-            Upcoming Events
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#222222]">
-            Filter upcoming gatherings by venue, category, date, or price and
-            reserve seats at the locked ticket rate.
-          </p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="blueprint-dots rounded-[16px] border border-[#e5e7eb] p-6 sm:p-8 lg:col-span-8">
+          <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 sm:p-8">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-[#f9f9f9] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[#ff4d00]"
+              />
+              Upcoming Schedule
+            </span>
+            <h1 className="font-display mt-4 text-[36px] leading-[1.1] tracking-[-0.005em] text-[#262626] sm:text-[48px]">
+              Upcoming <span className="text-[#ff4d00]">Events</span>
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-[1.5] text-[#727272]">
+              Filter upcoming gatherings by venue, category, date, or price and
+              reserve seats at the locked ticket rate.
+            </p>
+          </div>
         </div>
 
-        <aside className="flex flex-col justify-between rounded-[14px] bg-[#b6ced5] p-7 lg:col-span-4">
-          <div className="rounded-[14px] bg-[#fffefc] p-6">
+        <aside className="flex flex-col justify-between rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-6 lg:col-span-4">
+          <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
             <p className="eyebrow-label">Live Availability</p>
-            <p className="font-display mt-2 text-[40px] leading-none text-[#0f3e17]">
+            <p className="mt-2 font-mono text-[40px] font-medium leading-none text-[#262626]">
               {events.length}
             </p>
-            <p className="mt-1 text-xs text-[#222222]/80">
-              {events.length === 1 ? 'event matching view' : 'events matching view'}
+            <p className="mt-2 font-mono text-[12px] text-[#727272]">
+              {events.length === 1
+                ? 'event matching view'
+                : 'events matching view'}
             </p>
           </div>
 
           <Link
             to="/my-bookings"
-            className="mt-4 inline-flex items-center justify-between rounded-[14px] bg-[#0f3e17] px-5 py-3 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10]"
+            className="mt-4 inline-flex items-center justify-between rounded-full bg-[#262626] px-5 py-3 text-[14px] font-medium text-[#ffffff] transition-colors hover:bg-[#ff4d00]"
           >
             <span>View My Reservations</span>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true" className="font-mono">
+              →
+            </span>
           </Link>
         </aside>
       </div>
 
       <form
         onSubmit={handleSearch}
-        className="grid grid-cols-1 gap-4 rounded-[14px] bg-[#cfe7d3] p-6 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-6 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
           <label
             htmlFor="filter-name"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Event Name
           </label>
@@ -176,14 +193,14 @@ export function EventsPage() {
               setFilters((prev) => ({ ...prev, name: e.target.value }))
             }
             placeholder="e.g. Jazz"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="filter-venue"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Venue
           </label>
@@ -195,14 +212,14 @@ export function EventsPage() {
               setFilters((prev) => ({ ...prev, venue: e.target.value }))
             }
             placeholder="e.g. Metro Hall"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="filter-category"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Category
           </label>
@@ -214,7 +231,7 @@ export function EventsPage() {
               setFilters((prev) => ({ ...prev, category: e.target.value }))
             }
             placeholder="concert, conference..."
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
@@ -222,7 +239,7 @@ export function EventsPage() {
           <div>
             <label
               htmlFor="filter-min-price"
-              className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+              className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
             >
               Min Price
             </label>
@@ -235,13 +252,13 @@ export function EventsPage() {
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, minPrice: e.target.value }))
               }
-              className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+              className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="filter-max-price"
-              className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+              className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
             >
               Max Price
             </label>
@@ -254,7 +271,7 @@ export function EventsPage() {
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, maxPrice: e.target.value }))
               }
-              className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+              className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
             />
           </div>
         </div>
@@ -262,7 +279,7 @@ export function EventsPage() {
         <div>
           <label
             htmlFor="filter-start-date"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Start Date
           </label>
@@ -273,14 +290,14 @@ export function EventsPage() {
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, startDate: e.target.value }))
             }
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="filter-end-date"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             End Date
           </label>
@@ -291,21 +308,21 @@ export function EventsPage() {
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, endDate: e.target.value }))
             }
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
-        <div className="flex items-end gap-2.5 sm:col-span-2">
+        <div className="flex items-end gap-3 sm:col-span-2">
           <button
             type="submit"
-            className="rounded-[14px] bg-[#0f3e17] px-5 py-2.5 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10]"
+            className="rounded-full bg-[#ff4d00] px-[18px] py-2.5 text-[14px] font-medium tracking-[0.01em] text-[#ffffff] shadow-[var(--shadow-ember)] transition-colors hover:bg-[#e64500]"
           >
             Search
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="rounded-[14px] bg-[#fffefc] px-5 py-2.5 text-sm text-[#0f3e17] transition-colors hover:bg-[#e1f4df]"
+            className="rounded-full border border-[#e5e7eb] bg-[#ffffff] px-[18px] py-2.5 text-[14px] font-medium text-[#262626] transition-colors hover:bg-[#f9f9f9]"
           >
             Reset
           </button>
@@ -315,8 +332,12 @@ export function EventsPage() {
       {notice && (
         <div
           role="status"
-          className="rounded-[14px] bg-[#b1dbb8] px-5 py-3.5 text-sm text-[#0f3e17]"
+          className="flex items-center gap-2.5 rounded-[8px] border border-[#e5e7eb] bg-[#f9f9f9] px-5 py-3.5 text-[14px] text-[#262626]"
         >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-[#ff4d00]"
+          />
           {notice}
         </div>
       )}
@@ -324,22 +345,22 @@ export function EventsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-[14px] bg-[#e1f4df] px-5 py-3.5 text-sm text-[#0f3e17]"
+          className="rounded-[8px] border border-[#ff4d00]/35 bg-[#fcddcc]/35 px-5 py-3.5 text-[14px] text-[#262626]"
         >
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-[14px] bg-[#e1f4df] p-8 text-sm text-[#0f3e17]">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-8 font-mono text-[13px] text-[#727272]">
           Loading events...
         </div>
       ) : events.length === 0 ? (
-        <div className="rounded-[14px] bg-[#e1f4df] p-10 text-center text-sm text-[#0f3e17]">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-10 text-center text-[14px] text-[#727272]">
           No matching events found. Try adjusting your search filters.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => {
             const isPast = new Date(event.eventDate).getTime() <= nowMs;
             const isSoldOut = event.seatsAvailable === 0;
@@ -348,34 +369,34 @@ export function EventsPage() {
             return (
               <article
                 key={event.id}
-                className="flex flex-col justify-between rounded-[14px] bg-[#e1f4df] p-7"
+                className="flex flex-col justify-between rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-6 transition-colors hover:border-[#262626]/20 hover:bg-[#ffffff]"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-[#222222]/80">
+                    <span className="font-mono text-[12px] text-[#727272]">
                       {event.eventCode}
                     </span>
-                    <span className="rounded-full bg-[#fffefc] px-3 py-1 text-xs capitalize text-[#0f3e17]">
+                    <span className="rounded-full border border-[#e5e7eb] bg-[#ffffff] px-3 py-0.5 font-mono text-[12px] capitalize text-[#262626]">
                       {event.category}
                     </span>
                   </div>
 
-                  <h2 className="font-display text-[26px] leading-[1.2] text-[#0f3e17]">
+                  <h2 className="text-[20px] font-medium leading-[1.3] text-[#262626]">
                     {event.name}
                   </h2>
 
-                  <p className="text-sm text-[#222222]">{event.venue}</p>
-                  <p className="text-xs text-[#222222]/75">
+                  <p className="text-[14px] text-[#616161]">{event.venue}</p>
+                  <p className="font-mono text-[12px] text-[#727272]">
                     {new Date(event.eventDate).toLocaleString()}
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between border-t border-[#cfe7d3] pt-4">
+                <div className="mt-6 flex items-center justify-between border-t border-[#e5e7eb] pt-4">
                   <div>
-                    <p className="text-lg font-normal text-[#0f3e17]">
+                    <p className="font-mono text-[16px] font-medium text-[#262626]">
                       ${event.ticketPrice.toFixed(2)}
                     </p>
-                    <p className="text-xs text-[#222222]/80">
+                    <p className="font-mono text-[12px] text-[#727272]">
                       {event.seatsAvailable} seats left
                     </p>
                   </div>
@@ -384,7 +405,7 @@ export function EventsPage() {
                     type="button"
                     disabled={disabled}
                     onClick={() => setSelectedEvent(event)}
-                    className="rounded-[14px] bg-[#0f3e17] px-5 py-2.5 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10] disabled:cursor-not-allowed disabled:bg-[#fffefc] disabled:text-[#222222]/50"
+                    className="rounded-full bg-[#ff4d00] px-[18px] py-2 text-[14px] font-medium tracking-[0.01em] text-[#ffffff] shadow-[var(--shadow-ember)] transition-colors hover:bg-[#e64500] disabled:cursor-not-allowed disabled:border disabled:border-[#e5e7eb] disabled:bg-[#ffffff] disabled:text-[#949494] disabled:shadow-none"
                   >
                     {isPast ? 'Started' : isSoldOut ? 'Sold Out' : 'Book'}
                   </button>

@@ -10,7 +10,7 @@ interface BookingModalProps {
 }
 
 /**
- * Botanical modal dialog allowing users to select ticket quantity, preview
+ * Modal dialog allowing users to select ticket quantity, preview
  * the live total price, validate availability, and confirm booking.
  */
 export function BookingModal({ event, onClose, onBooked }: BookingModalProps) {
@@ -53,102 +53,106 @@ export function BookingModal({ event, onClose, onBooked }: BookingModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label={`Reserve seats for ${event.name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2f10]/45 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#262626]/35 px-4 backdrop-blur-[2px]"
     >
-      <div className="w-full max-w-md rounded-[14px] bg-[#b6ced5] p-5 sm:p-6">
-        <div className="rounded-[14px] bg-[#fffefc] p-6 sm:p-7">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="eyebrow-label">Reservation Summary</p>
-              <h2
-                id="booking-modal-title"
-                className="font-display mt-1 text-[28px] leading-[1.2] text-[#0f3e17]"
-              >
-                Book Tickets
-              </h2>
-              <p className="mt-1 text-sm text-[#222222]/80">{event.name}</p>
-            </div>
+      <div className="w-full max-w-md rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 shadow-[var(--shadow-xl)] sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="eyebrow-label flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[#ff4d00]"
+              />
+              Reservation Summary
+            </p>
+            <h2
+              id="booking-modal-title"
+              className="font-display mt-1.5 text-[24px] leading-[1.2] text-[#262626]"
+            >
+              Book Tickets
+            </h2>
+            <p className="mt-1 text-[14px] text-[#727272]">{event.name}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close booking modal"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e5e7eb] bg-[#f9f9f9] text-[13px] text-[#262626] transition-colors hover:bg-[#ffffff]"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-[8px] border border-[#e5e7eb] bg-[#f9f9f9] p-4 text-[14px] text-[#616161]">
+          <div className="flex justify-between">
+            <span>Price per ticket</span>
+            <span className="font-mono font-medium text-[#262626]">
+              ${event.ticketPrice.toFixed(2)}
+            </span>
+          </div>
+          <div className="mt-2 flex justify-between">
+            <span>Available seats</span>
+            <span className="font-mono font-medium text-[#262626]">
+              {event.seatsAvailable}
+            </span>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-[8px] border border-[#ff4d00]/35 bg-[#fcddcc]/35 px-4 py-2.5 text-[14px] text-[#262626]"
+          >
+            {error}
+          </div>
+        )}
+
+        <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="booking-tickets"
+              className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
+            >
+              Number of Tickets
+            </label>
+            <input
+              id="booking-tickets"
+              type="number"
+              min={1}
+              step={1}
+              value={ticketInput}
+              onChange={(e) => setTicketInput(e.target.value)}
+              className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2.5 font-mono text-[14px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#e5e7eb] pt-4 text-[14px]">
+            <span className="text-[#616161]">Total Price</span>
+            <span
+              data-testid="booking-total-price"
+              className="font-mono text-[24px] font-medium text-[#262626]"
+            >
+              ${liveTotal}
+            </span>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close booking modal"
-              className="rounded-[7px] px-2.5 py-1 text-sm text-[#222222] transition-colors hover:bg-[#e1f4df]"
+              className="rounded-full border border-[#e5e7eb] bg-[#f9f9f9] px-4 py-2.5 text-[14px] font-medium text-[#262626] transition-colors hover:bg-[#ffffff]"
             >
-              ✕
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-full bg-[#ff4d00] px-[18px] py-2.5 text-[14px] font-medium tracking-[0.01em] text-[#ffffff] shadow-[var(--shadow-ember)] transition-colors hover:bg-[#e64500] disabled:opacity-50"
+            >
+              {submitting ? 'Booking...' : 'Confirm Booking'}
             </button>
           </div>
-
-          <div className="mt-5 rounded-[14px] bg-[#e1f4df] p-4 text-sm text-[#222222]">
-            <div className="flex justify-between">
-              <span>Price per ticket</span>
-              <span className="font-medium text-[#0f3e17]">
-                ${event.ticketPrice.toFixed(2)}
-              </span>
-            </div>
-            <div className="mt-1.5 flex justify-between">
-              <span>Available seats</span>
-              <span className="font-medium text-[#0f3e17]">
-                {event.seatsAvailable}
-              </span>
-            </div>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-[14px] bg-[#e1f4df] px-4 py-2.5 text-sm text-[#0f3e17]"
-            >
-              {error}
-            </div>
-          )}
-
-          <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
-            <div>
-              <label
-                htmlFor="booking-tickets"
-                className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
-              >
-                Number of Tickets
-              </label>
-              <input
-                id="booking-tickets"
-                type="number"
-                min={1}
-                step={1}
-                value={ticketInput}
-                onChange={(e) => setTicketInput(e.target.value)}
-                className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-4 py-2.5 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between border-t border-[#efeeeb] pt-4 text-sm">
-              <span className="text-[#222222]">Total Price</span>
-              <span
-                data-testid="booking-total-price"
-                className="font-display text-[26px] text-[#0f3e17]"
-              >
-                ${liveTotal}
-              </span>
-            </div>
-
-            <div className="flex justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-[14px] bg-[#e1f4df] px-4 py-2.5 text-sm text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-[14px] bg-[#0f3e17] px-5 py-2.5 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10] disabled:opacity-50"
-              >
-                {submitting ? 'Booking...' : 'Confirm Booking'}
-              </button>
-            </div>
-          </form>
-        </div>
+        </form>
       </div>
     </div>
   );

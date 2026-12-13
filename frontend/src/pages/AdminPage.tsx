@@ -59,7 +59,7 @@ function toIsoWithLocalOffset(localValue: string): string {
 }
 
 /**
- * Botanical-styled Admin console to create, edit, delete, and add seats to events.
+ * Admin console to create, edit, delete, and allocate seats to events.
  */
 export function AdminPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -204,24 +204,34 @@ export function AdminPage() {
 
   return (
     <section className="space-y-8">
-      <div className="rounded-[14px] bg-[#b1dbb8] p-7 sm:p-[42px]">
-        <span className="eyebrow-label inline-block rounded-full bg-[#fffefc] px-3.5 py-1.5">
-          Organizer Console
-        </span>
-        <h1 className="font-display mt-4 text-[40px] leading-[1.15] tracking-[-0.02em] text-[#0f3e17] sm:text-[52px]">
-          Admin Event Management
-        </h1>
-        <p className="mt-2 max-w-xl text-sm text-[#222222]">
-          Publish new events, edit existing details, allocate additional seats,
-          or remove cancelled listings.
-        </p>
+      <div className="blueprint-dots rounded-[16px] border border-[#e5e7eb] p-6 sm:p-8">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 sm:p-8">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-[#f9f9f9] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-[#ff4d00]"
+            />
+            Organizer Console
+          </span>
+          <h1 className="font-display mt-4 text-[36px] leading-[1.1] tracking-[-0.005em] text-[#262626] sm:text-[48px]">
+            Admin Event <span className="text-[#ff4d00]">Management</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-[15px] text-[#727272]">
+            Publish new events, edit existing details, allocate additional seats,
+            or remove cancelled listings.
+          </p>
+        </div>
       </div>
 
       {notice && (
         <div
           role="status"
-          className="rounded-[14px] bg-[#b1dbb8] px-5 py-3.5 text-sm text-[#0f3e17]"
+          className="flex items-center gap-2.5 rounded-[8px] border border-[#e5e7eb] bg-[#f9f9f9] px-5 py-3.5 text-[14px] text-[#262626]"
         >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-[#ff4d00]"
+          />
           {notice}
         </div>
       )}
@@ -229,7 +239,7 @@ export function AdminPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-[14px] bg-[#e1f4df] px-5 py-3.5 text-sm text-[#0f3e17]"
+          className="rounded-[8px] border border-[#ff4d00]/35 bg-[#fcddcc]/35 px-5 py-3.5 text-[14px] text-[#262626]"
         >
           {error}
         </div>
@@ -237,12 +247,12 @@ export function AdminPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 gap-4 rounded-[14px] bg-[#e1f4df] p-6 sm:grid-cols-2 sm:p-7 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-6 sm:grid-cols-2 sm:p-7 lg:grid-cols-4"
       >
         <div>
           <label
             htmlFor="admin-event-code"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Event Code
           </label>
@@ -255,14 +265,14 @@ export function AdminPage() {
               setForm((prev) => ({ ...prev, eventCode: e.target.value }))
             }
             placeholder="EVT-101"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-name"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Event Name
           </label>
@@ -275,14 +285,14 @@ export function AdminPage() {
               setForm((prev) => ({ ...prev, name: e.target.value }))
             }
             placeholder="Summer Jazz Gala"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-venue"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Venue
           </label>
@@ -295,14 +305,14 @@ export function AdminPage() {
               setForm((prev) => ({ ...prev, venue: e.target.value }))
             }
             placeholder="Grand Arena"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-category"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Category
           </label>
@@ -315,14 +325,14 @@ export function AdminPage() {
               setForm((prev) => ({ ...prev, category: e.target.value }))
             }
             placeholder="concert"
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-date"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Date &amp; Time
           </label>
@@ -334,14 +344,14 @@ export function AdminPage() {
             onChange={(e) =>
               setForm((prev) => ({ ...prev, eventDate: e.target.value }))
             }
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-price"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Ticket Price
           </label>
@@ -355,14 +365,14 @@ export function AdminPage() {
             onChange={(e) =>
               setForm((prev) => ({ ...prev, ticketPrice: e.target.value }))
             }
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="admin-event-seats"
-            className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+            className="block font-mono text-[11px] font-medium uppercase tracking-[0.02em] text-[#727272]"
           >
             Seats Available
           </label>
@@ -376,7 +386,7 @@ export function AdminPage() {
             onChange={(e) =>
               setForm((prev) => ({ ...prev, seatsAvailable: e.target.value }))
             }
-            className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 font-mono text-[13px] text-[#262626] focus:border-[#ff4d00] focus:outline-none"
           />
         </div>
 
@@ -384,7 +394,7 @@ export function AdminPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-[14px] bg-[#0f3e17] px-5 py-2.5 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10] disabled:opacity-50"
+            className="rounded-full bg-[#ff4d00] px-[18px] py-2.5 text-[14px] font-medium tracking-[0.01em] text-[#ffffff] shadow-[var(--shadow-ember)] transition-colors hover:bg-[#e64500] disabled:opacity-50"
           >
             {editingId ? 'Save Changes' : 'Create Event'}
           </button>
@@ -392,7 +402,7 @@ export function AdminPage() {
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-[14px] bg-[#fffefc] px-4 py-2.5 text-sm text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
+              className="rounded-full border border-[#e5e7eb] bg-[#ffffff] px-4 py-2.5 text-[14px] font-medium text-[#262626] transition-colors hover:bg-[#f9f9f9]"
             >
               Cancel Edit
             </button>
@@ -401,38 +411,45 @@ export function AdminPage() {
       </form>
 
       {loading ? (
-        <div className="rounded-[14px] bg-[#e1f4df] p-8 text-sm text-[#0f3e17]">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-8 font-mono text-[13px] text-[#727272]">
           Loading events...
         </div>
       ) : events.length === 0 ? (
-        <div className="rounded-[14px] bg-[#e1f4df] p-10 text-center text-sm text-[#0f3e17]">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-10 text-center text-[14px] text-[#727272]">
           No events created yet.
         </div>
       ) : (
-        <div className="space-y-4 rounded-[14px] bg-[#b6ced5] p-5 sm:p-7">
+        <div className="space-y-4 rounded-[16px] border border-[#e5e7eb] bg-[#f9f9f9] p-5 sm:p-6">
           {events.map((event) => (
             <article
               key={event.id}
-              className="flex flex-col justify-between gap-4 rounded-[14px] bg-[#fffefc] p-6 lg:flex-row lg:items-center"
+              className="flex flex-col justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:flex-row lg:items-center"
             >
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2.5 text-xs">
-                  <span className="font-mono text-[#222222]/80">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono text-[12px] text-[#727272]">
                     {event.eventCode}
                   </span>
-                  <span className="rounded-full bg-[#e1f4df] px-3 py-0.5 capitalize text-[#0f3e17]">
+                  <span className="rounded-full border border-[#e5e7eb] bg-[#f9f9f9] px-3 py-0.5 font-mono text-[12px] capitalize text-[#262626]">
                     {event.category}
                   </span>
                 </div>
-                <h2 className="font-display text-[24px] leading-[1.2] text-[#0f3e17]">
+                <h2 className="text-[20px] font-medium leading-[1.3] text-[#262626]">
                   {event.name}
                 </h2>
-                <p className="text-sm text-[#222222]">
-                  {event.venue} · {new Date(event.eventDate).toLocaleString()} ·{' '}
-                  <span className="font-medium text-[#0f3e17]">
+                <p className="text-[14px] text-[#616161]">
+                  {event.venue} ·{' '}
+                  <span className="font-mono text-[12px] text-[#727272]">
+                    {new Date(event.eventDate).toLocaleString()}
+                  </span>{' '}
+                  ·{' '}
+                  <span className="font-mono font-medium text-[#262626]">
                     ${event.ticketPrice.toFixed(2)}
                   </span>{' '}
-                  · {event.seatsAvailable} seats
+                  ·{' '}
+                  <span className="font-mono text-[12px] text-[#727272]">
+                    {event.seatsAvailable} seats
+                  </span>
                 </p>
               </div>
 
@@ -450,26 +467,26 @@ export function AdminPage() {
                       [event.id]: e.target.value,
                     }))
                   }
-                  className="w-24 rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3 py-2 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+                  className="w-24 rounded-[8px] border border-[#e5e7eb] bg-[#ffffff] px-3 py-2 font-mono text-[13px] text-[#262626] placeholder:text-[#c7c7c7] focus:border-[#ff4d00] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void handleAddSeats(event.id)}
-                  className="rounded-[14px] bg-[#e1f4df] px-3.5 py-2 text-sm text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
+                  className="rounded-full border border-[#e5e7eb] bg-[#f9f9f9] px-3.5 py-2 text-[13px] font-medium text-[#262626] transition-colors hover:bg-[#ffffff]"
                 >
                   Add Seats
                 </button>
                 <button
                   type="button"
                   onClick={() => startEdit(event)}
-                  className="rounded-[14px] bg-[#cfe7d3] px-3.5 py-2 text-sm text-[#0f3e17] transition-colors hover:bg-[#b1dbb8]"
+                  className="rounded-full bg-[#262626] px-3.5 py-2 text-[13px] font-medium text-[#ffffff] transition-colors hover:bg-[#ff4d00]"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDelete(event.id)}
-                  className="rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-3.5 py-2 text-sm text-[#0f3e17] transition-colors hover:bg-[#0f3e17] hover:text-[#fffefc]"
+                  className="rounded-full border border-[#e5e7eb] bg-[#ffffff] px-3.5 py-2 text-[13px] font-medium text-[#262626] transition-colors hover:border-[#ff4d00] hover:text-[#ff4d00]"
                 >
                   Delete
                 </button>
