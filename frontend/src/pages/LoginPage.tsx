@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -19,7 +19,7 @@ export function LoginPage() {
     return <Navigate to="/" replace />;
   }
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
@@ -96,6 +96,34 @@ export function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <div className="mt-4 border-t border-slate-200 pt-4">
+          <p className="text-xs font-medium text-slate-500">
+            Quick Demo Credentials
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('user@example.com');
+                setPassword('password123');
+              }}
+              className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Demo User
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('admin@example.com');
+                setPassword('adminpass123');
+              }}
+              className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Demo Admin
+            </button>
+          </div>
+        </div>
 
         <p className="mt-4 text-center text-sm text-slate-600">
           Need an account?{' '}
