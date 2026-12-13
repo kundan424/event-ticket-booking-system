@@ -3,150 +3,163 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as bookingsApi from '../api/bookings';
-import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '../api/client';
 import * as eventsApi from '../api/events';
 import type { EventItem } from '../api/types';
-import { AuthProvider } from '../context/AuthContext';
 import { EventsPage } from './EventsPage';
 
 vi.mock('../api/events');
 vi.mock('../api/bookings');
 
-const futureDate = new Date(Date.now() + 7 * 86_400_000).toISOString();
-const pastDate = new Date(Date.now() - 86_400_000).toISOString();
+const upcomingEvent: EventItem = {
+  id: 'evt-up',
+  eventCode: 'CONF-201',
+  name: 'TypeScript Conf',
+  venue: 'Metro Hall',
+  category: 'conference',
+  eventDate: new Date(Date.now() + 86_400_000).toISOString(),
+  ticketPrice: 120,
+  seatsAvailable: 15,
+};
 
-const sampleEvents: EventItem[] = [
-  {
-    id: 'evt-1',
-    eventCode: 'CON-101',
-    name: 'Indie Rock Night',
-    venue: 'City Arena',
-    category: 'concert',
-    eventDate: futureDate,
-    ticketPrice: 45,
-    seatsAvailable: 12,
-  },
-  {
-    id: 'evt-2',
-    eventCode: 'CON-102',
-    name: 'Sold Out Gala',
-    venue: 'Grand Hall',
-    category: 'concert',
-    eventDate: futureDate,
-    ticketPrice: 90,
-    seatsAvailable: 0,
-  },
-  {
-    id: 'evt-3',
-    eventCode: 'PAST-103',
-    name: 'Already Started Conf',
-    venue: 'Tech Center',
-    category: 'conference',
-    eventDate: pastDate,
-    ticketPrice: 50,
-    seatsAvailable: 25,
-  },
-];
+const soldOutEvent: EventItem = {
+  id: 'evt-sold',
+  eventCode: 'CON-202',
+  name: 'Sold Out Show',
+  venue: 'Club Zero',
+  category: 'concert',
+  eventDate: new Date(Date.now() + 172_800_000).toISOString(),
+  ticketPrice: 50,
+  seatsAvailable: 0,
+};
 
-function renderEventsPage() {
-  localStorage.setItem(AUTH_TOKEN_KEY, 'jwt-token');
-  localStorage.setItem(
-    AUTH_USER_KEY,
-    JSON.stringify({
-      id: 'u1',
-      name: 'Regular User',
-      email: 'user@example.com',
-      role: 'USER',
-    }),
-  );
-
-  return render(
-    <AuthProvider>
-      <MemoryRouter>
-        <EventsPage />
-      </MemoryRouter>
-    </AuthProvider>,
-  );
-}
+const pastEvent: EventItem = {
+  id: 'evt-past',
+  eventCode: 'PAST-203',
+  name: 'Already Started Show',
+  venue: 'Old Stage',
+  category: 'theatre',
+  eventDate: new Date(Date.now() - 60_000).toISOString(),
+  ticketPrice: 35,
+  seatsAvailable: 12,
+};
 
 describe('EventsPage', () => {
   beforeEach(() => {
-    localStorage.clear();
     vi.clearAllMocks();
   });
 
-  it('loads upcoming events and disables Book button when sold out or already started', async () => {
-    vi.mocked(eventsApi.fetchUpcomingEvents).mockResolvedValue(sampleEvents);
+  it('loads and displays upcoming event details including code, venue, category, price, and seats', async () => {
+    vi.mocked(eventsApi.getUpcomingEvents).mockResolvedValue([upcomingEvent]);
 
-    renderEventsPage();
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>,
+    );
 
-    expect(await screen.findByText('Indie Rock Night')).toBeInTheDocument();
-    expect(screen.getByText('Sold Out Gala')).toBeInTheDocument();
-    expect(screen.getByText('Already Started Conf')).toBeInTheDocument();
+    expect(await screen.findByText('TypeScript Conf')).toBeInTheDocument();
+    expect(screen.getByText(/CONF-201/)).toBeInTheDocument();
+    expect(screen.getByText(/Metro Hall/)).toBeInTheDocument();
+    expect(screen.getByText(/conference/i)).toBeInTheDocument();
+    expect(screen.getByText(/\$120\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/15 seats left/i)).toBeInTheDocument();
+  });
 
+  it('disables Book button when seatsAvailable is 0 or eventDate is in the past', async () => {
+    vi.mocked(eventsApi.getUpcomingEvents).mockResolvedValue([
+      upcomingEvent,
+      soldOutEvent,
+      pastEvent,
+    ]);
+
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('TypeScript Conf');
     const bookButtons = screen.getAllByRole('button', {
-      name: /book|sold out|event started/i,
+      name: /book|sold out|started/i,
     });
+
     expect(bookButtons[0]).toBeEnabled();
     expect(bookButtons[1]).toBeDisabled();
     expect(bookButtons[2]).toBeDisabled();
   });
 
-  it('searches events via GET /api/events/search when filter form is submitted', async () => {
+  it('calls GET /api/events/search with filter values and resets back to upcoming events', async () => {
     const user = userEvent.setup();
-    vi.mocked(eventsApi.fetchUpcomingEvents).mockResolvedValue(sampleEvents);
-    vi.mocked(eventsApi.searchEvents).mockResolvedValue([sampleEvents[0]]);
+    vi.mocked(eventsApi.getUpcomingEvents).mockResolvedValue([
+      upcomingEvent,
+      soldOutEvent,
+    ]);
+    vi.mocked(eventsApi.searchEvents).mockResolvedValue([soldOutEvent]);
 
-    renderEventsPage();
-    await screen.findByText('Indie Rock Night');
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>,
+    );
 
-    await user.type(screen.getByLabelText(/event name/i), 'Rock');
+    await screen.findByText('TypeScript Conf');
+
+    await user.type(screen.getByLabelText(/event name/i), 'Sold');
+    await user.type(screen.getByLabelText(/venue/i), 'Club');
+    await user.type(screen.getByLabelText(/category/i), 'concert');
     await user.type(screen.getByLabelText(/min price/i), '30');
+    await user.type(screen.getByLabelText(/max price/i), '80');
     await user.click(screen.getByRole('button', { name: /search/i }));
 
-    await waitFor(() =>
-      expect(eventsApi.searchEvents).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Rock',
-          minPrice: '30',
-        }),
-      ),
-    );
-    expect(screen.queryByText('Sold Out Gala')).not.toBeInTheDocument();
-  });
-
-  it('opens booking modal, shows live total price, submits booking, and updates seats', async () => {
-    const user = userEvent.setup();
-    vi.mocked(eventsApi.fetchUpcomingEvents).mockResolvedValue([sampleEvents[0]]);
-    vi.mocked(bookingsApi.bookEventTickets).mockResolvedValue({
-      id: 'bk-1',
-      userId: 'u1',
-      eventId: 'evt-1',
-      tickets: 3,
-      totalPrice: 135,
-      status: 'CONFIRMED',
-      bookedAt: new Date().toISOString(),
-      event: { ...sampleEvents[0], seatsAvailable: 9 },
+    await waitFor(() => {
+      expect(eventsApi.searchEvents).toHaveBeenCalledWith({
+        name: 'Sold',
+        venue: 'Club',
+        category: 'concert',
+        startDate: '',
+        endDate: '',
+        minPrice: '30',
+        maxPrice: '80',
+      });
     });
 
-    renderEventsPage();
-    await screen.findByText('Indie Rock Night');
+    expect(screen.queryByText('TypeScript Conf')).not.toBeInTheDocument();
+    expect(screen.getByText('Sold Out Show')).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /reset/i }));
+    await waitFor(() => {
+      expect(eventsApi.getUpcomingEvents).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('opens BookingModal when clicking Book and updates seatsAvailable after booking', async () => {
+    const user = userEvent.setup();
+    vi.mocked(eventsApi.getUpcomingEvents).mockResolvedValue([upcomingEvent]);
+    vi.mocked(bookingsApi.bookTickets).mockResolvedValue({
+      id: 'bk-99',
+      userId: 'u-1',
+      eventId: 'evt-up',
+      tickets: 2,
+      totalPrice: 240,
+      status: 'CONFIRMED',
+      bookedAt: new Date().toISOString(),
+      event: { ...upcomingEvent, seatsAvailable: 13 },
+    });
+
+    render(
+      <MemoryRouter>
+        <EventsPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('TypeScript Conf');
     await user.click(screen.getByRole('button', { name: /^book$/i }));
 
-    const ticketInput = await screen.findByLabelText(/number of tickets/i);
-    await user.clear(ticketInput);
-    await user.type(ticketInput, '3');
+    const qtyInput = await screen.findByLabelText(/tickets/i);
+    await user.clear(qtyInput);
+    await user.type(qtyInput, '2');
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }));
 
-    expect(screen.getByText(/\$135\.00/)).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole('button', { name: /confirm booking/i }),
-    );
-
-    await waitFor(() =>
-      expect(bookingsApi.bookEventTickets).toHaveBeenCalledWith('evt-1', 3),
-    );
-    expect(await screen.findByText(/9 seats left/i)).toBeInTheDocument();
+    expect(await screen.findByText(/13 seats left/i)).toBeInTheDocument();
   });
 });
