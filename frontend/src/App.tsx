@@ -1,22 +1,39 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { EventsPage } from './pages/EventsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 /**
- * Minimal authenticated shell placeholder until Events and Bookings pages are added.
+ * Shared top navigation bar for authenticated pages.
  */
-function AuthenticatedHome() {
-  const { user, logout } = useAuth();
+function AppLayout({ children }: { children: ReactNode }) {
+  const { user, isAdmin, logout } = useAuth();
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <span className="font-semibold text-slate-900">
-            Event Ticket Booking
-          </span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-6">
+            <Link to="/" className="font-semibold text-slate-900">
+              Event Ticket Booking
+            </Link>
+            <nav className="flex items-center gap-4 text-sm text-slate-700">
+              <Link to="/" className="hover:text-slate-900">
+                Events
+              </Link>
+              <Link to="/my-bookings" className="hover:text-slate-900">
+                My Bookings
+              </Link>
+              {isAdmin && (
+                <Link to="/admin" className="hover:text-slate-900">
+                  Admin
+                </Link>
+              )}
+            </nav>
+          </div>
           <div className="flex items-center gap-4 text-sm text-slate-700">
             <span>
               {user?.name} ({user?.role})
@@ -31,15 +48,7 @@ function AuthenticatedHome() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-xl font-semibold text-slate-900">
-          Upcoming Events
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Signed in successfully. Events dashboard, booking, and admin pages
-          will plug in here next.
-        </p>
-      </main>
+      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>
   );
 }
@@ -56,7 +65,9 @@ export function AppRoutes() {
         path="/"
         element={
           <ProtectedRoute>
-            <AuthenticatedHome />
+            <AppLayout>
+              <EventsPage />
+            </AppLayout>
           </ProtectedRoute>
         }
       />

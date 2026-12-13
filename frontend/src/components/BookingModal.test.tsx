@@ -35,12 +35,16 @@ describe('BookingModal', () => {
 
     const qtyInput = screen.getByLabelText(/tickets/i);
     expect(qtyInput).toHaveValue(1);
-    expect(screen.getByText(/\$45\.50/)).toBeInTheDocument();
+    expect(screen.getByTestId('booking-total-price')).toHaveTextContent(
+      '$45.50',
+    );
 
     await user.clear(qtyInput);
     await user.type(qtyInput, '3');
 
-    expect(screen.getByText(/\$136\.50/)).toBeInTheDocument();
+    expect(screen.getByTestId('booking-total-price')).toHaveTextContent(
+      '$136.50',
+    );
   });
 
   it('validates whole-number ticket count between 1 and seatsAvailable before calling API', async () => {

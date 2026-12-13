@@ -1,8 +1,16 @@
+import { apiClient } from './client';
 import type { BookingItem } from './types';
 
+/**
+ * Books the requested whole number of tickets for an event via POST /api/events/:id/book.
+ */
 export async function bookTickets(
-  _eventId: string,
-  _tickets: number,
+  eventId: string,
+  tickets: number,
 ): Promise<BookingItem> {
-  throw new Error('Not implemented');
+  const { data } = await apiClient.post<BookingItem>(
+    `/events/${eventId}/book`,
+    { tickets },
+  );
+  return data;
 }
