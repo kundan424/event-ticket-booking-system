@@ -10,8 +10,8 @@ interface BookingModalProps {
 }
 
 /**
- * Modal dialog allowing users to choose ticket quantity, preview the live
- * total price, validate whole-number availability, and submit a booking.
+ * Botanical modal dialog allowing users to select ticket quantity, preview
+ * the live total price, validate availability, and confirm booking.
  */
 export function BookingModal({ event, onClose, onBooked }: BookingModalProps) {
   const [ticketInput, setTicketInput] = useState('1');
@@ -53,95 +53,102 @@ export function BookingModal({ event, onClose, onBooked }: BookingModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label={`Reserve seats for ${event.name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2f10]/45 px-4"
     >
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="booking-modal-title"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Book Tickets
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">{event.name}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close booking modal"
-            className="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="mt-4 rounded bg-slate-50 p-3 text-sm text-slate-700">
-          <div className="flex justify-between">
-            <span>Price per ticket</span>
-            <span className="font-medium">${event.ticketPrice.toFixed(2)}</span>
-          </div>
-          <div className="mt-1 flex justify-between">
-            <span>Available seats</span>
-            <span className="font-medium">{event.seatsAvailable}</span>
-          </div>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {error}
-          </div>
-        )}
-
-        <form noValidate onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div>
-            <label
-              htmlFor="booking-tickets"
-              className="block text-sm font-medium text-slate-700"
-            >
-              Number of Tickets
-            </label>
-            <input
-              id="booking-tickets"
-              type="number"
-              min={1}
-              step={1}
-              value={ticketInput}
-              onChange={(e) => setTicketInput(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-sm">
-            <span className="font-medium text-slate-700">Total Price</span>
-            <span
-              data-testid="booking-total-price"
-              className="text-base font-semibold text-slate-900"
-            >
-              ${liveTotal}
-            </span>
-          </div>
-
-          <div className="flex justify-end gap-2">
+      <div className="w-full max-w-md rounded-[14px] bg-[#b6ced5] p-5 sm:p-6">
+        <div className="rounded-[14px] bg-[#fffefc] p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="eyebrow-label">Reservation Summary</p>
+              <h2
+                id="booking-modal-title"
+                className="font-display mt-1 text-[28px] leading-[1.2] text-[#0f3e17]"
+              >
+                Book Tickets
+              </h2>
+              <p className="mt-1 text-sm text-[#222222]/80">{event.name}</p>
+            </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+              aria-label="Close booking modal"
+              className="rounded-[7px] px-2.5 py-1 text-sm text-[#222222] transition-colors hover:bg-[#e1f4df]"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {submitting ? 'Booking...' : 'Confirm Booking'}
+              ✕
             </button>
           </div>
-        </form>
+
+          <div className="mt-5 rounded-[14px] bg-[#e1f4df] p-4 text-sm text-[#222222]">
+            <div className="flex justify-between">
+              <span>Price per ticket</span>
+              <span className="font-medium text-[#0f3e17]">
+                ${event.ticketPrice.toFixed(2)}
+              </span>
+            </div>
+            <div className="mt-1.5 flex justify-between">
+              <span>Available seats</span>
+              <span className="font-medium text-[#0f3e17]">
+                {event.seatsAvailable}
+              </span>
+            </div>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-[14px] bg-[#e1f4df] px-4 py-2.5 text-sm text-[#0f3e17]"
+            >
+              {error}
+            </div>
+          )}
+
+          <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div>
+              <label
+                htmlFor="booking-tickets"
+                className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#0f3e17]"
+              >
+                Number of Tickets
+              </label>
+              <input
+                id="booking-tickets"
+                type="number"
+                min={1}
+                step={1}
+                value={ticketInput}
+                onChange={(e) => setTicketInput(e.target.value)}
+                className="mt-1.5 w-full rounded-[14px] border border-[#efeeeb] bg-[#fffefc] px-4 py-2.5 text-sm text-[#222222] focus:border-[#0f3e17] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[#efeeeb] pt-4 text-sm">
+              <span className="text-[#222222]">Total Price</span>
+              <span
+                data-testid="booking-total-price"
+                className="font-display text-[26px] text-[#0f3e17]"
+              >
+                ${liveTotal}
+              </span>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-[14px] bg-[#e1f4df] px-4 py-2.5 text-sm text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-[14px] bg-[#0f3e17] px-5 py-2.5 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10] disabled:opacity-50"
+              >
+                {submitting ? 'Booking...' : 'Confirm Booking'}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );
