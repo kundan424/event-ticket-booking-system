@@ -232,7 +232,7 @@ describe('BookingsController (e2e) - book', () => {
         .send({ tickets: 2 }),
     ]);
 
-    const statuses = [res1.status, res2.status].sort();
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
     expect(statuses).toEqual([201, 400]);
 
     const finalEvent = await prisma.event.findUnique({
