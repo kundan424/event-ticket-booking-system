@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -85,6 +86,84 @@ export class BookingsRepository {
       });
 
       return this.toRecord(booking);
+    });
+  }
+
+  /**
+   * Lists all bookings belonging to a user with event details, newest first.
+   */
+  async findByUserId(userId: string): Promise<BookingRecord[]> {
+    const rows = await this.prisma.booking.findMany({
+      where: { userId },
+      include: { event: true },
+      orderBy: { bookedAt: 'desc' },
+    });
+    return rows.map((row) => this.toRecord(row));
+  }
+
+  /**
+   * Atomically verifies ownership, event start time, and CONFIRMED status,
+   * marks the booking CANCELLED, and restores its tickets to seatsAvailable.
+   */
+  async cancelBooking(params: {
+    bookingId: string;
+    userId: string;
+    now: Date;
+  }): Promise<BookingRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findUnique({
+        where: { id: params.bookingId },
+        include: { event: true },
+      });
+
+      if (!booking) {
+        throw new NotFoundException(
+          `Booking with id "${params.bookingId}" not found`,
+        );
+      }
+
+      if (booking.userId !== params.userId) {
+        throw new ForbiddenException('You can only cancel your own booking');
+      }
+
+      if (booking.status === BookingStatus.CANCELLED) {
+        throw new BadRequestException('Booking is already cancelled');
+      }
+
+      if (booking.event.eventDate.getTime() <= params.now.getTime()) {
+        throw new BadRequestException(
+          'Cannot cancel a booking after the event has started',
+        );
+      }
+
+      // Conditional status flip prevents concurrent requests from restoring seats twice
+      const flipped = await tx.booking.updateMany({
+        where: {
+          id: params.bookingId,
+          status: BookingStatus.CONFIRMED,
+        },
+        data: {
+          status: BookingStatus.CANCELLED,
+        },
+      });
+
+      if (flipped.count === 0) {
+        throw new BadRequestException('Booking is already cancelled');
+      }
+
+      await tx.event.update({
+        where: { id: booking.eventId },
+        data: {
+          seatsAvailable: { increment: booking.tickets },
+        },
+      });
+
+      const updatedBooking = await tx.booking.findUniqueOrThrow({
+        where: { id: params.bookingId },
+        include: { event: true },
+      });
+
+      return this.toRecord(updatedBooking);
     });
   }
 

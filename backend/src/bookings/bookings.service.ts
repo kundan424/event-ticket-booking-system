@@ -30,4 +30,25 @@ export class BookingsService {
       now: new Date(),
     });
   }
+
+  /**
+   * Returns all bookings created by the currently logged-in user.
+   */
+  async findMyBookings(userId: string): Promise<BookingRecord[]> {
+    return this.bookingsRepository.findByUserId(userId);
+  }
+
+  /**
+   * Cancels an upcoming booking owned by the logged-in user and restores seats.
+   */
+  async cancelBooking(
+    bookingId: string,
+    userId: string,
+  ): Promise<BookingRecord> {
+    return this.bookingsRepository.cancelBooking({
+      bookingId,
+      userId,
+      now: new Date(),
+    });
+  }
 }

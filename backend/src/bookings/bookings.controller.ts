@@ -1,4 +1,13 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   type AuthenticatedUser,
   CurrentUser,
@@ -26,5 +35,27 @@ export class BookingsController {
     @Body() dto: BookTicketsDto,
   ): Promise<BookingRecord> {
     return this.bookingsService.bookTickets(user.userId, eventId, dto);
+  }
+
+  /**
+   * Lists all bookings belonging to the currently logged-in user.
+   */
+  @Get('bookings/me')
+  findMyBookings(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BookingRecord[]> {
+    return this.bookingsService.findMyBookings(user.userId);
+  }
+
+  /**
+   * Cancels a booking owned by the logged-in user before the event starts.
+   */
+  @Post('bookings/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelBooking(
+    @Param('id') bookingId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BookingRecord> {
+    return this.bookingsService.cancelBooking(bookingId, user.userId);
   }
 }
