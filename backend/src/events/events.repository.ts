@@ -25,12 +25,30 @@ export interface EventSearchFilters {
   maxPrice?: number;
 }
 
+export interface UpdateEventData {
+  eventCode?: string;
+  name?: string;
+  venue?: string;
+  category?: string;
+  eventDate?: Date;
+  ticketPrice?: number;
+  seatsAvailable?: number;
+}
+
 /**
  * Data access layer for events, converting Prisma Decimal prices into plain numbers.
  */
 @Injectable()
 export class EventsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Looks up a single event by its unique UUID.
+   */
+  async findById(id: string): Promise<EventRecord | null> {
+    const event = await this.prisma.event.findUnique({ where: { id } });
+    return event ? this.toRecord(event) : null;
+  }
 
   /**
    * Looks up a single event by its unique eventCode.
@@ -103,6 +121,37 @@ export class EventsRepository {
       orderBy: { eventDate: 'asc' },
     });
     return rows.map((row) => this.toRecord(row));
+  }
+
+  /**
+   * Updates only the supplied fields of an existing event.
+   */
+  async update(id: string, data: UpdateEventData): Promise<EventRecord> {
+    const updated = await this.prisma.event.update({
+      where: { id },
+      data,
+    });
+    return this.toRecord(updated);
+  }
+
+  /**
+   * Removes an event record from PostgreSQL by ID.
+   */
+  async delete(id: string): Promise<void> {
+    await this.prisma.event.delete({ where: { id } });
+  }
+
+  /**
+   * Atomically increases seatsAvailable using Prisma's increment operator.
+   */
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    const updated = await this.prisma.event.update({
+      where: { id },
+      data: {
+        seatsAvailable: { increment: seats },
+      },
+    });
+    return this.toRecord(updated);
   }
 
   private toRecord(event: Event): EventRecord {

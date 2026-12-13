@@ -2,10 +2,17 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
+import { AddSeatsDto } from './dto/add-seats.dto';
 import { CreateEventDto } from './dto/create-event.dto';
 import { SearchEventsDto } from './dto/search-events.dto';
-import { EventRecord, EventsRepository } from './events.repository';
+import { UpdateEventDto } from './dto/update-event.dto';
+import {
+  EventRecord,
+  EventsRepository,
+  UpdateEventData,
+} from './events.repository';
 
 /**
  * Business logic layer for managing and querying events.
@@ -77,5 +84,79 @@ export class EventsService {
       minPrice: dto.minPrice,
       maxPrice: dto.maxPrice,
     });
+  }
+
+  /**
+   * Updates an event's fields after checking it exists and any new eventCode is unique.
+   */
+  async update(id: string, dto: UpdateEventDto): Promise<EventRecord> {
+    const existing = await this.findExistingOrThrow(id);
+    const data: UpdateEventData = {};
+
+    if (dto.eventCode !== undefined) {
+      const trimmedCode = dto.eventCode.trim();
+      // Only check uniqueness if the eventCode actually changed to a different value
+      if (trimmedCode !== existing.eventCode) {
+        const conflict =
+          await this.eventsRepository.findByEventCode(trimmedCode);
+        if (conflict) {
+          throw new ConflictException(
+            `An event with code "${trimmedCode}" already exists`,
+          );
+        }
+      }
+      data.eventCode = trimmedCode;
+    }
+
+    if (dto.name !== undefined) {
+      data.name = dto.name.trim();
+    }
+    if (dto.venue !== undefined) {
+      data.venue = dto.venue.trim();
+    }
+    if (dto.category !== undefined) {
+      data.category = dto.category.trim();
+    }
+    if (dto.eventDate !== undefined) {
+      data.eventDate = new Date(dto.eventDate);
+    }
+    if (dto.ticketPrice !== undefined) {
+      data.ticketPrice = dto.ticketPrice;
+    }
+    if (dto.seatsAvailable !== undefined) {
+      data.seatsAvailable = dto.seatsAvailable;
+    }
+
+    return this.eventsRepository.update(id, data);
+  }
+
+  /**
+   * Deletes an event after verifying it exists.
+   */
+  async remove(id: string): Promise<void> {
+    await this.findExistingOrThrow(id);
+    await this.eventsRepository.delete(id);
+  }
+
+  /**
+   * Adds a positive whole number of seats to an existing event.
+   */
+  async addSeats(id: string, dto: AddSeatsDto): Promise<EventRecord> {
+    if (!Number.isInteger(dto.seats) || dto.seats < 1) {
+      throw new BadRequestException(
+        'seats must be a whole number of at least 1',
+      );
+    }
+
+    await this.findExistingOrThrow(id);
+    return this.eventsRepository.addSeats(id, dto.seats);
+  }
+
+  private async findExistingOrThrow(id: string): Promise<EventRecord> {
+    const existing = await this.eventsRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundException(`Event with id "${id}" not found`);
+    }
+    return existing;
   }
 }
