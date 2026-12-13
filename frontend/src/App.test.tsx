@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as eventsApi from './api/events';
@@ -8,17 +9,30 @@ import { AuthProvider } from './context/AuthContext';
 
 vi.mock('./api/events');
 
-describe('App routing', () => {
+describe('App routing & Navbar', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(eventsApi.getUpcomingEvents).mockResolvedValue([]);
   });
 
-  it('redirects unauthenticated users from / to login page', () => {
-    render(
+  it('renders public LandingPage on / even when unauthenticated, and redirects /events to /login', () => {
+    const { unmount } = render(
       <AuthProvider>
         <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(
+      screen.getByRole('link', { name: /explore all events/i }),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/events']}>
           <AppRoutes />
         </MemoryRouter>
       </AuthProvider>,
@@ -29,7 +43,8 @@ describe('App routing', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows authenticated workspace and logout button when user is signed in', async () => {
+  it('shows Navbar links and reveals Logout inside the round profile menu when clicked', async () => {
+    const user = userEvent.setup();
     localStorage.setItem(AUTH_TOKEN_KEY, 'valid-jwt');
     localStorage.setItem(
       AUTH_USER_KEY,
@@ -37,20 +52,46 @@ describe('App routing', () => {
         id: 'u1',
         name: 'Jane Doe',
         email: 'jane@example.com',
-        role: 'USER',
+        role: 'ADMIN',
       }),
     );
 
     render(
       <AuthProvider>
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={['/events']}>
           <AppRoutes />
         </MemoryRouter>
       </AuthProvider>,
     );
 
+    expect(screen.getByRole('link', { name: /^home$/i })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.getByRole('link', { name: /^events$/i })).toHaveAttribute(
+      'href',
+      '/events',
+    );
+    expect(
+      screen.getByRole('link', { name: /^my bookings$/i }),
+    ).toHaveAttribute('href', '/my-bookings');
+    expect(screen.getByRole('link', { name: /^admin$/i })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
+
+    // Logout should be hidden until the round SVG profile button is clicked
+    expect(
+      screen.queryByRole('button', { name: /logout/i }),
+    ).not.toBeInTheDocument();
+
+    const profileBtn = screen.getByRole('button', { name: /profile/i });
+    expect(profileBtn.querySelector('svg')).not.toBeNull();
+    await user.click(profileBtn);
+
     expect(screen.getByText(/jane doe/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument();
+
     await waitFor(() => {
       expect(eventsApi.getUpcomingEvents).toHaveBeenCalled();
     });

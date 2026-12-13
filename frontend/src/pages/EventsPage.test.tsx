@@ -162,4 +162,22 @@ describe('EventsPage', () => {
 
     expect(await screen.findByText(/13 seats left/i)).toBeInTheDocument();
   });
+
+  it('reads category query param on mount and calls searchEvents with that category', async () => {
+    vi.mocked(eventsApi.searchEvents).mockResolvedValue([soldOutEvent]);
+
+    render(
+      <MemoryRouter initialEntries={['/events?category=concert']}>
+        <EventsPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(eventsApi.searchEvents).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'concert' }),
+      );
+    });
+    expect(eventsApi.getUpcomingEvents).not.toHaveBeenCalled();
+    expect(await screen.findByText('Sold Out Show')).toBeInTheDocument();
+  });
 });
