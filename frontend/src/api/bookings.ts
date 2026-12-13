@@ -15,12 +15,20 @@ export async function bookTickets(
   return data;
 }
 
+/**
+ * Fetches all bookings belonging to the signed-in user via GET /api/bookings/me.
+ */
 export async function getMyBookings(): Promise<BookingItem[]> {
-  throw new Error('Not implemented');
+  const { data } = await apiClient.get<BookingItem[]>('/bookings/me');
+  return data;
 }
 
-export async function cancelBooking(
-  _bookingId: string,
-): Promise<BookingItem> {
-  throw new Error('Not implemented');
+/**
+ * Cancels a CONFIRMED upcoming booking via POST /api/bookings/:id/cancel.
+ */
+export async function cancelBooking(bookingId: string): Promise<BookingItem> {
+  const { data } = await apiClient.post<BookingItem>(
+    `/bookings/${bookingId}/cancel`,
+  );
+  return data;
 }

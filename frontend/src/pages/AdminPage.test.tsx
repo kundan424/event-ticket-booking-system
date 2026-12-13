@@ -74,6 +74,11 @@ describe('AdminPage', () => {
         data: { message: 'An event with code "ADM-101" already exists' },
       },
     });
+    await user.type(screen.getByLabelText(/event code/i), 'ADM-101');
+    await user.type(screen.getByLabelText(/event name/i), 'Duplicate Show');
+    await user.type(screen.getByLabelText(/venue/i), 'Blue Hall');
+    await user.type(screen.getByLabelText(/category/i), 'concert');
+    await user.type(screen.getByLabelText(/date & time/i), '2027-07-20T19:00');
     await user.click(screen.getByRole('button', { name: /create event/i }));
     expect(
       await screen.findByText('An event with code "ADM-101" already exists'),

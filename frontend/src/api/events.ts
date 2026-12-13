@@ -11,6 +11,18 @@ export interface EventSearchParams {
   maxPrice?: string;
 }
 
+export interface CreateEventPayload {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventDate: string;
+  ticketPrice: number;
+  seatsAvailable: number;
+}
+
+export type UpdateEventPayload = Partial<CreateEventPayload>;
+
 /**
  * Fetches all upcoming events sorted chronologically via GET /api/events.
  */
@@ -39,38 +51,47 @@ export async function searchEvents(
   return data;
 }
 
-export interface CreateEventPayload {
-  eventCode: string;
-  name: string;
-  venue: string;
-  category: string;
-  eventDate: string;
-  ticketPrice: number;
-  seatsAvailable: number;
-}
-
-export type UpdateEventPayload = Partial<CreateEventPayload>;
-
+/**
+ * Creates a new event (Admin only) via POST /api/events.
+ */
 export async function createEvent(
-  _payload: CreateEventPayload,
+  payload: CreateEventPayload,
 ): Promise<EventItem> {
-  throw new Error('Not implemented');
+  const { data } = await apiClient.post<EventItem>('/events', payload);
+  return data;
 }
 
+/**
+ * Updates an existing event (Admin only) via PUT /api/events/:id.
+ */
 export async function updateEvent(
-  _eventId: string,
-  _payload: UpdateEventPayload,
+  eventId: string,
+  payload: UpdateEventPayload,
 ): Promise<EventItem> {
-  throw new Error('Not implemented');
+  const { data } = await apiClient.put<EventItem>(
+    `/events/${eventId}`,
+    payload,
+  );
+  return data;
 }
 
-export async function deleteEvent(_eventId: string): Promise<void> {
-  throw new Error('Not implemented');
+/**
+ * Deletes an event (Admin only) via DELETE /api/events/:id.
+ */
+export async function deleteEvent(eventId: string): Promise<void> {
+  await apiClient.delete(`/events/${eventId}`);
 }
 
+/**
+ * Increments available seats on an event (Admin only) via POST /api/events/:id/add-seats.
+ */
 export async function addEventSeats(
-  _eventId: string,
-  _seats: number,
+  eventId: string,
+  seats: number,
 ): Promise<EventItem> {
-  throw new Error('Not implemented');
+  const { data } = await apiClient.post<EventItem>(
+    `/events/${eventId}/add-seats`,
+    { seats },
+  );
+  return data;
 }
