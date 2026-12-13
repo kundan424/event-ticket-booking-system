@@ -38,3 +38,39 @@ export async function searchEvents(
   });
   return data;
 }
+
+export interface CreateEventPayload {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventDate: string;
+  ticketPrice: number;
+  seatsAvailable: number;
+}
+
+export type UpdateEventPayload = Partial<CreateEventPayload>;
+
+export async function createEvent(
+  _payload: CreateEventPayload,
+): Promise<EventItem> {
+  throw new Error('Not implemented');
+}
+
+export async function updateEvent(
+  _eventId: string,
+  _payload: UpdateEventPayload,
+): Promise<EventItem> {
+  throw new Error('Not implemented');
+}
+
+export async function deleteEvent(_eventId: string): Promise<void> {
+  throw new Error('Not implemented');
+}
+
+export async function addEventSeats(
+  _eventId: string,
+  _seats: number,
+): Promise<EventItem> {
+  throw new Error('Not implemented');
+}

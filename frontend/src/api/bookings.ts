@@ -14,3 +14,13 @@ export async function bookTickets(
   );
   return data;
 }
+
+export async function getMyBookings(): Promise<BookingItem[]> {
+  throw new Error('Not implemented');
+}
+
+export async function cancelBooking(
+  _bookingId: string,
+): Promise<BookingItem> {
+  throw new Error('Not implemented');
+}
