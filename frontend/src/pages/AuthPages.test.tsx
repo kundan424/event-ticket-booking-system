@@ -118,4 +118,17 @@ describe('LoginPage and RegisterPage', () => {
     ).toBeInTheDocument();
     expect(authApi.registerUser).not.toHaveBeenCalled();
   });
+
+  it('fills demo admin or user credentials via quick helper buttons on LoginPage', async () => {
+    const user = userEvent.setup();
+    renderWithRouter('/login');
+
+    await user.click(screen.getByRole('button', { name: /demo admin/i }));
+    expect(screen.getByLabelText(/email/i)).toHaveValue('admin@example.com');
+    expect(screen.getByLabelText(/password/i)).toHaveValue('admin123');
+
+    await user.click(screen.getByRole('button', { name: /demo user/i }));
+    expect(screen.getByLabelText(/email/i)).toHaveValue('user@example.com');
+    expect(screen.getByLabelText(/password/i)).toHaveValue('user123');
+  });
 });
