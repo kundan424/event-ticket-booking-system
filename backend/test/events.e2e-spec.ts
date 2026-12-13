@@ -323,3 +323,293 @@ describe('EventsController (e2e) - search', () => {
       .expect(400);
   });
 });
+
+describe('EventsController (e2e) - update, delete & add-seats', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let userToken: string;
+  let adminToken: string;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+
+    const userRes = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Regular User',
+        email: 'user@example.com',
+        password: 'password123',
+      })
+      .expect(201);
+    userToken = userRes.body.accessToken as string;
+
+    const adminHash = await bcrypt.hash('adminpass123', 10);
+    await prisma.user.create({
+      data: {
+        name: 'Admin User',
+        email: 'admin@example.com',
+        passwordHash: adminHash,
+        role: Role.ADMIN,
+      },
+    });
+    const adminLoginRes = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'admin@example.com',
+        password: 'adminpass123',
+      })
+      .expect(200);
+    adminToken = adminLoginRes.body.accessToken as string;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('PUT /api/events/:id requires authentication (401) and ADMIN role (403)', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'UPD-AUTH',
+        name: 'Auth Test Event',
+        venue: 'Main Hall',
+        category: 'conference',
+        eventDate: new Date('2027-09-10T10:00:00.000Z'),
+        ticketPrice: 50,
+        seatsAvailable: 100,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .put(`/api/events/${event.id}`)
+      .send({ name: 'Hacked Title' })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .put(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ name: 'User Edit Attempt' })
+      .expect(403);
+  });
+
+  it('PUT /api/events/:id updates details for ADMIN, allows keeping own code, and rejects duplicate code (409)', async () => {
+    const first = await prisma.event.create({
+      data: {
+        eventCode: 'UPD-001',
+        name: 'Original Concert',
+        venue: 'Old Venue',
+        category: 'concert',
+        eventDate: new Date('2027-09-15T19:00:00.000Z'),
+        ticketPrice: 60,
+        seatsAvailable: 120,
+      },
+    });
+    const second = await prisma.event.create({
+      data: {
+        eventCode: 'UPD-002',
+        name: 'Second Event',
+        venue: 'Side Hall',
+        category: 'theatre',
+        eventDate: new Date('2027-10-01T18:00:00.000Z'),
+        ticketPrice: 45,
+        seatsAvailable: 80,
+      },
+    });
+
+    const partialRes = await request(app.getHttpServer())
+      .put(`/api/events/${first.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        eventCode: 'UPD-001',
+        name: 'Updated Concert',
+        venue: 'Grand Hall',
+        ticketPrice: 75.5,
+      })
+      .expect(200);
+
+    expect(partialRes.body).toMatchObject({
+      id: first.id,
+      eventCode: 'UPD-001',
+      name: 'Updated Concert',
+      venue: 'Grand Hall',
+      category: 'concert',
+      ticketPrice: 75.5,
+      seatsAvailable: 120,
+    });
+
+    await request(app.getHttpServer())
+      .put(`/api/events/${first.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ eventCode: second.eventCode })
+      .expect(409);
+
+    const unchanged = await prisma.event.findUnique({
+      where: { id: first.id },
+    });
+    expect(unchanged?.eventCode).toBe('UPD-001');
+  });
+
+  it('PUT /api/events/:id returns 404 for unknown id and 400 for invalid fields', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'UPD-VAL',
+        name: 'Validation Event',
+        venue: 'Room 1',
+        category: 'sports',
+        eventDate: new Date('2027-11-01T15:00:00.000Z'),
+        ticketPrice: 30,
+        seatsAvailable: 50,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .put('/api/events/00000000-0000-0000-0000-000000000000')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Missing Event' })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .put(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: '',
+        ticketPrice: -5,
+        seatsAvailable: 10.5,
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .put(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ unknownField: 'disallowed' })
+      .expect(400);
+  });
+
+  it('DELETE /api/events/:id requires auth (401) and ADMIN role (403), deletes event, and returns 404 when missing', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'DEL-001',
+        name: 'Delete Me',
+        venue: 'Arena',
+        category: 'concert',
+        eventDate: new Date('2027-12-01T20:00:00.000Z'),
+        ticketPrice: 80,
+        seatsAvailable: 90,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/api/events/${event.id}`)
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .delete(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .delete(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const deleted = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(deleted).toBeNull();
+
+    await request(app.getHttpServer())
+      .delete(`/api/events/${event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404);
+  });
+
+  it('POST /api/events/:id/add-seats requires auth (401) and ADMIN role (403)', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'SEAT-AUTH',
+        name: 'Seat Auth Event',
+        venue: 'Theater',
+        category: 'theatre',
+        eventDate: new Date('2027-12-10T18:00:00.000Z'),
+        ticketPrice: 55,
+        seatsAvailable: 40,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/add-seats`)
+      .send({ seats: 50 })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/add-seats`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ seats: 50 })
+      .expect(403);
+  });
+
+  it('POST /api/events/:id/add-seats increments seats for ADMIN and validates input and existence', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'SEAT-001',
+        name: 'Expandable Event',
+        venue: 'Stadium',
+        category: 'sports',
+        eventDate: new Date('2027-12-15T17:00:00.000Z'),
+        ticketPrice: 90,
+        seatsAvailable: 100,
+      },
+    });
+
+    const addRes = await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 50 })
+      .expect(200);
+
+    expect(addRes.body).toMatchObject({
+      id: event.id,
+      seatsAvailable: 150,
+    });
+
+    const inDb = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(inDb?.seatsAvailable).toBe(150);
+
+    // Reject 0, negative, float, string, and missing seats without altering seatsAvailable
+    for (const invalidBody of [
+      { seats: 0 },
+      { seats: -10 },
+      { seats: 12.5 },
+      { seats: '50' },
+      {},
+    ]) {
+      await request(app.getHttpServer())
+        .post(`/api/events/${event.id}/add-seats`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(invalidBody)
+        .expect(400);
+    }
+
+    const unchanged = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+    expect(unchanged?.seatsAvailable).toBe(150);
+
+    await request(app.getHttpServer())
+      .post('/api/events/00000000-0000-0000-0000-000000000000/add-seats')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 25 })
+      .expect(404);
+  });
+});

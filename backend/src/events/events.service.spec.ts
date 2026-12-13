@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   EventsRepository,
   EventRecord,
@@ -11,9 +15,21 @@ import { EventsService } from './events.service';
  */
 class InMemoryEventsRepository implements Pick<
   EventsRepository,
-  'findByEventCode' | 'create' | 'findUpcoming' | 'search'
+  | 'findById'
+  | 'findByEventCode'
+  | 'create'
+  | 'findUpcoming'
+  | 'search'
+  | 'update'
+  | 'delete'
+  | 'addSeats'
 > {
   private readonly events: EventRecord[] = [];
+  private nextId = 1;
+
+  async findById(id: string): Promise<EventRecord | null> {
+    return this.events.find((event) => event.id === id) ?? null;
+  }
 
   async findByEventCode(eventCode: string): Promise<EventRecord | null> {
     return (
@@ -32,7 +48,7 @@ class InMemoryEventsRepository implements Pick<
   }): Promise<EventRecord> {
     const now = new Date();
     const record: EventRecord = {
-      id: `event-${this.events.length + 1}`,
+      id: `event-${this.nextId++}`,
       eventCode: data.eventCode,
       name: data.name,
       venue: data.venue,
@@ -101,6 +117,57 @@ class InMemoryEventsRepository implements Pick<
         return true;
       })
       .sort((a, b) => a.eventDate.getTime() - b.eventDate.getTime());
+  }
+
+  async update(
+    id: string,
+    data: Partial<{
+      eventCode: string;
+      name: string;
+      venue: string;
+      category: string;
+      eventDate: Date;
+      ticketPrice: number;
+      seatsAvailable: number;
+    }>,
+  ): Promise<EventRecord> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      throw new Error(`Event ${id} not found`);
+    }
+
+    const existing = this.events[index];
+    const updated: EventRecord = {
+      ...existing,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.events[index] = updated;
+    return updated;
+  }
+
+  async delete(id: string): Promise<void> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      throw new Error(`Event ${id} not found`);
+    }
+    this.events.splice(index, 1);
+  }
+
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      throw new Error(`Event ${id} not found`);
+    }
+
+    const existing = this.events[index];
+    const updated: EventRecord = {
+      ...existing,
+      seatsAvailable: existing.seatsAvailable + seats,
+      updatedAt: new Date(),
+    };
+    this.events[index] = updated;
+    return updated;
   }
 }
 
@@ -284,5 +351,150 @@ describe('EventsService - search', () => {
         maxPrice: 50,
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('EventsService - update, remove & addSeats', () => {
+  let eventsService: EventsService;
+  let eventsRepository: InMemoryEventsRepository;
+
+  beforeEach(() => {
+    eventsRepository = new InMemoryEventsRepository();
+    eventsService = new EventsService(
+      eventsRepository as unknown as EventsRepository,
+    );
+  });
+
+  it('updates specified fields with trimming while preserving untouched fields', async () => {
+    const originalDate = new Date('2027-06-15T18:00:00.000Z');
+    const created = await eventsRepository.create({
+      eventCode: 'EVT-200',
+      name: 'Original Title',
+      venue: 'Old Hall',
+      category: 'concert',
+      eventDate: originalDate,
+      ticketPrice: 50,
+      seatsAvailable: 100,
+    });
+
+    const newDate = '2027-07-01T20:00:00.000Z';
+    const updated = await eventsService.update(created.id, {
+      name: '  Updated Title  ',
+      venue: '  Grand Arena  ',
+      eventDate: newDate,
+      ticketPrice: 85.25,
+    });
+
+    expect(updated).toMatchObject({
+      id: created.id,
+      eventCode: 'EVT-200',
+      name: 'Updated Title',
+      venue: 'Grand Arena',
+      category: 'concert',
+      eventDate: new Date(newDate),
+      ticketPrice: 85.25,
+      seatsAvailable: 100,
+    });
+  });
+
+  it('allows updating an event while keeping its own existing eventCode', async () => {
+    const created = await eventsRepository.create({
+      eventCode: 'EVT-201',
+      name: 'Tech Talk',
+      venue: 'Room A',
+      category: 'conference',
+      eventDate: new Date('2027-08-10T10:00:00.000Z'),
+      ticketPrice: 40,
+      seatsAvailable: 60,
+    });
+
+    const updated = await eventsService.update(created.id, {
+      eventCode: '  EVT-201  ',
+      name: 'Tech Talk Extended',
+    });
+
+    expect(updated.eventCode).toBe('EVT-201');
+    expect(updated.name).toBe('Tech Talk Extended');
+  });
+
+  it('throws ConflictException when updating eventCode to one already used by another event', async () => {
+    const first = await eventsRepository.create({
+      eventCode: 'EVT-FIRST',
+      name: 'First Event',
+      venue: 'Hall 1',
+      category: 'concert',
+      eventDate: new Date('2027-08-10T10:00:00.000Z'),
+      ticketPrice: 40,
+      seatsAvailable: 60,
+    });
+    const second = await eventsRepository.create({
+      eventCode: 'EVT-SECOND',
+      name: 'Second Event',
+      venue: 'Hall 2',
+      category: 'theatre',
+      eventDate: new Date('2027-09-10T10:00:00.000Z'),
+      ticketPrice: 70,
+      seatsAvailable: 80,
+    });
+
+    await expect(
+      eventsService.update(second.id, { eventCode: first.eventCode }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('throws NotFoundException when updating a non-existent event', async () => {
+    await expect(
+      eventsService.update('missing-event-id', { name: 'New Name' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('deletes an existing event and throws NotFoundException for a missing event', async () => {
+    const created = await eventsRepository.create({
+      eventCode: 'EVT-DEL',
+      name: 'Deletable Event',
+      venue: 'Stage C',
+      category: 'sports',
+      eventDate: new Date('2027-10-01T15:00:00.000Z'),
+      ticketPrice: 30,
+      seatsAvailable: 50,
+    });
+
+    await eventsService.remove(created.id);
+    expect(await eventsRepository.findById(created.id)).toBeNull();
+
+    await expect(eventsService.remove('missing-event-id')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('adds seats to an existing event and rejects invalid seat counts or missing events', async () => {
+    const created = await eventsRepository.create({
+      eventCode: 'EVT-SEATS',
+      name: 'Popular Show',
+      venue: 'Main Dome',
+      category: 'concert',
+      eventDate: new Date('2027-11-12T19:30:00.000Z'),
+      ticketPrice: 65,
+      seatsAvailable: 100,
+    });
+
+    const updated = await eventsService.addSeats(created.id, { seats: 50 });
+    expect(updated.seatsAvailable).toBe(150);
+
+    await expect(
+      eventsService.addSeats(created.id, { seats: 0 }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      eventsService.addSeats(created.id, { seats: -10 }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      eventsService.addSeats(created.id, { seats: 5.5 }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      eventsService.addSeats('missing-event-id', { seats: 20 }),
+    ).rejects.toThrow(NotFoundException);
   });
 });
