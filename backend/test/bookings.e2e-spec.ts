@@ -241,3 +241,197 @@ describe('BookingsController (e2e) - book', () => {
     expect(finalEvent?.seatsAvailable).toBe(0);
   });
 });
+
+describe('BookingsController (e2e) - my bookings & cancel', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let userToken: string;
+  let secondUserToken: string;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+
+    const userRes = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Primary User',
+        email: 'primary-cancel@example.com',
+        password: 'password123',
+      })
+      .expect(201);
+    userToken = userRes.body.accessToken as string;
+
+    const secondRes = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Other User',
+        email: 'other-cancel@example.com',
+        password: 'password123',
+      })
+      .expect(201);
+    secondUserToken = secondRes.body.accessToken as string;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET /api/bookings/me requires auth (401) and returns only the logged-in user bookings with event details', async () => {
+    await request(app.getHttpServer()).get('/api/bookings/me').expect(401);
+
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'MY-BK-1',
+        name: 'Tech Conference',
+        venue: 'Expo Hall',
+        category: 'conference',
+        eventDate: new Date(Date.now() + 86_400_000),
+        ticketPrice: 75,
+        seatsAvailable: 20,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 2 })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${secondUserToken}`)
+      .send({ tickets: 3 })
+      .expect(201);
+
+    const myRes = await request(app.getHttpServer())
+      .get('/api/bookings/me')
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+
+    expect(myRes.body).toHaveLength(1);
+    expect(myRes.body[0]).toMatchObject({
+      eventId: event.id,
+      tickets: 2,
+      totalPrice: 150,
+      status: 'CONFIRMED',
+      event: {
+        eventCode: 'MY-BK-1',
+        name: 'Tech Conference',
+      },
+    });
+  });
+
+  it('POST /api/bookings/:id/cancel requires auth (401), owner (403), cancels once, and restores seats', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'CAN-001',
+        name: 'Theatre Play',
+        venue: 'City Playhouse',
+        category: 'theatre',
+        eventDate: new Date(Date.now() + 86_400_000),
+        ticketPrice: 40,
+        seatsAvailable: 10,
+      },
+    });
+
+    const bookRes = await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 4 })
+      .expect(201);
+    const bookingId = bookRes.body.id as string;
+
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .expect(401);
+
+    // Another user cannot cancel someone else's booking
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${secondUserToken}`)
+      .expect(403);
+
+    // Owner cancels successfully
+    const cancelRes = await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(200);
+
+    expect(cancelRes.body).toMatchObject({
+      id: bookingId,
+      status: 'CANCELLED',
+    });
+
+    const afterCancelEvent = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+    expect(afterCancelEvent?.seatsAvailable).toBe(10);
+
+    // Second cancel must be rejected without adding seats again
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+
+    const afterDoubleCancelEvent = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+    expect(afterDoubleCancelEvent?.seatsAvailable).toBe(10);
+  });
+
+  it('POST /api/bookings/:id/cancel rejects cancelling after event start (400) and missing bookings (404)', async () => {
+    const event = await prisma.event.create({
+      data: {
+        eventCode: 'CAN-PAST',
+        name: 'Starting Soon',
+        venue: 'Arena',
+        category: 'sports',
+        eventDate: new Date(Date.now() + 86_400_000),
+        ticketPrice: 50,
+        seatsAvailable: 10,
+      },
+    });
+
+    const bookRes = await request(app.getHttpServer())
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 2 })
+      .expect(201);
+    const bookingId = bookRes.body.id as string;
+
+    // Move eventDate into the past to simulate an already-started event
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { eventDate: new Date(Date.now() - 60_000) },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(400);
+
+    const unchangedEvent = await prisma.event.findUnique({
+      where: { id: event.id },
+    });
+    expect(unchangedEvent?.seatsAvailable).toBe(8);
+
+    await request(app.getHttpServer())
+      .post('/api/bookings/00000000-0000-0000-0000-000000000000/cancel')
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(404);
+  });
+});
