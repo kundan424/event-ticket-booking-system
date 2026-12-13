@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -11,15 +11,31 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { EventsPage } from './pages/EventsPage';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 /**
- * Shared botanical header, main canvas, and footer for authenticated pages.
+ * Shared botanical header, main canvas, and footer with round SVG profile menu.
  */
 function AppLayout({ children }: { children: ReactNode }) {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileOpen) {
+      return;
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [profileOpen]);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-[7px] px-3 py-1.5 text-sm transition-colors ${
@@ -41,14 +57,19 @@ function AppLayout({ children }: { children: ReactNode }) {
             </Link>
             <nav
               aria-label="Primary navigation"
-              className="flex items-center gap-2"
+              className="flex flex-wrap items-center gap-2"
             >
               <NavLink to="/" end className={navLinkClass}>
+                Home
+              </NavLink>
+              <NavLink to="/events" className={navLinkClass}>
                 Events
               </NavLink>
-              <NavLink to="/my-bookings" className={navLinkClass}>
-                My Bookings
-              </NavLink>
+              {isAuthenticated && (
+                <NavLink to="/my-bookings" className={navLinkClass}>
+                  My Bookings
+                </NavLink>
+              )}
               {isAdmin && (
                 <NavLink to="/admin" className={navLinkClass}>
                   Admin
@@ -57,18 +78,70 @@ function AppLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="rounded-full bg-[#e1f4df] px-3.5 py-1.5 text-xs text-[#0f3e17]">
-              {user?.name} ({user?.role})
-            </span>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-[14px] bg-[#0f3e17] px-4 py-2 text-sm font-normal text-[#fffefc] transition-colors hover:bg-[#0c2f10]"
-            >
-              Logout
-            </button>
-          </div>
+          {isAuthenticated ? (
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                aria-label="User profile"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen((open) => !open)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e1f4df] text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                >
+                  <path d="M20 21a8 8 0 0 0-16 0" />
+                  <circle cx="12" cy="8" r="4" />
+                </svg>
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 z-40 mt-2 w-60 rounded-[14px] border border-[#efeeeb] bg-[#fffefc] p-4">
+                  <div className="border-b border-[#efeeeb] pb-3">
+                    <p className="text-sm font-medium text-[#0f3e17]">
+                      {user?.name}
+                    </p>
+                    <p className="text-xs text-[#222222]/75">{user?.email}</p>
+                    <span className="mt-2 inline-block rounded-full bg-[#e1f4df] px-2.5 py-0.5 text-[11px] font-medium text-[#0f3e17]">
+                      {user?.role}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      logout();
+                    }}
+                    className="mt-3 w-full rounded-[14px] bg-[#0f3e17] px-4 py-2 text-sm text-[#fffefc] transition-colors hover:bg-[#0c2f10]"
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 text-sm">
+              <Link
+                to="/login"
+                className="rounded-[14px] bg-[#e1f4df] px-4 py-2 text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-[14px] bg-[#0f3e17] px-4 py-2 text-[#fffefc] transition-colors hover:bg-[#0c2f10]"
+              >
+                Create Account
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -89,11 +162,16 @@ function AppLayout({ children }: { children: ReactNode }) {
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs text-[#0f3e17]">
             <Link to="/" className="hover:underline">
+              Home
+            </Link>
+            <Link to="/events" className="hover:underline">
               Events
             </Link>
-            <Link to="/my-bookings" className="hover:underline">
-              My Bookings
-            </Link>
+            {isAuthenticated && (
+              <Link to="/my-bookings" className="hover:underline">
+                My Bookings
+              </Link>
+            )}
             {isAdmin && (
               <Link to="/admin" className="hover:underline">
                 Admin Panel
@@ -116,6 +194,14 @@ export function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
       <Route
         path="/"
+        element={
+          <AppLayout>
+            <LandingPage />
+          </AppLayout>
+        }
+      />
+      <Route
+        path="/events"
         element={
           <ProtectedRoute>
             <AppLayout>

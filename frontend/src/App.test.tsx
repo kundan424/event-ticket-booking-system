@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,21 +64,29 @@ describe('App routing & Navbar', () => {
       </AuthProvider>,
     );
 
-    expect(screen.getByRole('link', { name: /^home$/i })).toHaveAttribute(
+    const nav = within(
+      screen.getByRole('navigation', { name: /primary navigation/i }),
+    );
+    expect(nav.getByRole('link', { name: /^home$/i })).toHaveAttribute(
       'href',
       '/',
     );
-    expect(screen.getByRole('link', { name: /^events$/i })).toHaveAttribute(
+    expect(nav.getByRole('link', { name: /^events$/i })).toHaveAttribute(
       'href',
       '/events',
     );
-    expect(
-      screen.getByRole('link', { name: /^my bookings$/i }),
-    ).toHaveAttribute('href', '/my-bookings');
-    expect(screen.getByRole('link', { name: /^admin$/i })).toHaveAttribute(
+    expect(nav.getByRole('link', { name: /^my bookings$/i })).toHaveAttribute(
+      'href',
+      '/my-bookings',
+    );
+    expect(nav.getByRole('link', { name: /^admin$/i })).toHaveAttribute(
       'href',
       '/admin',
     );
+
+    await waitFor(() => {
+      expect(eventsApi.getUpcomingEvents).toHaveBeenCalled();
+    });
 
     // Logout should be hidden until the round SVG profile button is clicked
     expect(
@@ -91,9 +99,5 @@ describe('App routing & Navbar', () => {
 
     expect(screen.getByText(/jane doe/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(eventsApi.getUpcomingEvents).toHaveBeenCalled();
-    });
   });
 });

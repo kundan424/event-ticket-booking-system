@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { extractErrorMessage } from '../api/client';
 import {
   getUpcomingEvents,
@@ -24,9 +24,14 @@ const emptyFilters: Required<EventSearchParams> = {
  * and a modal ticket reservation flow.
  */
 export function EventsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCategory = searchParams.get('category') ?? '';
+
   const [events, setEvents] = useState<EventItem[]>([]);
-  const [filters, setFilters] =
-    useState<Required<EventSearchParams>>(emptyFilters);
+  const [filters, setFilters] = useState<Required<EventSearchParams>>(() => ({
+    ...emptyFilters,
+    category: initialCategory,
+  }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,7 +54,12 @@ export function EventsPage() {
 
   useEffect(() => {
     let active = true;
-    void getUpcomingEvents()
+    const categoryFromUrl = searchParams.get('category') ?? '';
+    const fetchInitial = categoryFromUrl.trim()
+      ? searchEvents({ category: categoryFromUrl.trim() })
+      : getUpcomingEvents();
+
+    void fetchInitial
       .then((data) => {
         if (active) {
           setEvents(data);
@@ -71,7 +81,7 @@ export function EventsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [searchParams]);
 
   const handleSearch = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -93,6 +103,10 @@ export function EventsPage() {
   const handleReset = () => {
     setFilters(emptyFilters);
     setNotice(null);
+    if (searchParams.toString() !== '') {
+      setSearchParams({});
+      return;
+    }
     void loadUpcoming();
   };
 

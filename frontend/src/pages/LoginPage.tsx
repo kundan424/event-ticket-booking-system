@@ -38,9 +38,12 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col bg-[#fffefc] text-[#222222]">
       <header className="border-b border-[#efeeeb] bg-[#fffefc]">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between px-5 py-4 sm:px-7">
-          <span className="font-display text-[23px] tracking-[-0.01em] text-[#0f3e17]">
+          <Link
+            to="/"
+            className="font-display text-[23px] tracking-[-0.01em] text-[#0f3e17]"
+          >
             Event Ticket Booking
-          </span>
+          </Link>
           <Link
             to="/register"
             className="rounded-full bg-[#e1f4df] px-4 py-1.5 text-xs font-medium text-[#0f3e17] transition-colors hover:bg-[#cfe7d3]"
